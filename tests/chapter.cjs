@@ -268,6 +268,40 @@ test('Both ward supports appear in the first district and can be bought into a w
 });
 
 const WatchTrial=vm.runInNewContext(source+'\n'+fs.readFileSync(path.join(__dirname,'..','watch-trial.js'),'utf8')+'\n;WatchTrial');
+const RangerTrial=vm.runInNewContext(source+'\n'+fs.readFileSync(path.join(__dirname,'..','ranger-trial.js'),'utf8')+'\n;RangerTrial');
+test('Ranger trial resolves both attack scripts against the real side-step and Fire split',()=>{
+  const trial=new RangerTrial();
+  for(const [pattern,fork,damage,hits] of [
+    ['single',false,4,[[28,2,4]]],['single',true,3,[[28,3,3]]],
+    ['combo',false,4,[[28,2,2],[32,2,2]]],['combo',true,5,[[28,3,1],[32,0,4]]]
+  ]){
+    trial.pattern=pattern;trial.fork=fork;
+    const s=trial.loadout(),events=[];
+    for(const rune of s.items)if(rune.x!==null)assert.ok(R.fits(s,rune,rune.x,rune.y,rune.rot));
+    const b=new Battle(s,event=>events.push(event));
+    assert.equal(b.lightWard(),false);
+    while(!b.done)b.step();
+    assert.equal(b.tick,38);assert.equal(b.hp,30-damage);
+    assert.equal(b.defense.lost,damage);assert.equal(b.dodge,null);
+    assert.deepEqual(events.filter(e=>e.target==='hero').map(e=>[e.tick,e.evaded,e.damage]),hits);
+    assert.equal(events.filter(e=>e.kind==='fire').length,pattern==='combo'&&fork?2:1);
+    assert.equal(b.skills.find(skill=>skill.id==='dodge').firstCast,18);
+    trial.record(s,b);
+    assert.equal(trial.results.get(pattern+'/'+fork),damage);
+  }
+});
+test('Side-step requires a usable empty tile in the direction of the basic Ranger skill',()=>{
+  const trial=new RangerTrial();
+  trial.fork=true;
+  const s=trial.loadout(),dodge=s.items.find(rune=>rune.id==='dodge');
+  for(const [rot,active] of [[0,false],[1,false],[2,false],[3,true]]){
+    dodge.rot=rot;
+    assert.equal(new Battle(s).skills.find(skill=>skill.id==='dodge').leaveStep,active);
+  }
+  dodge.rank=1;assert.equal(new Battle(s).skills.find(skill=>skill.id==='dodge').leaveStep,false);
+  dodge.rank=0;s.heroClass='fighter';
+  assert.equal(new Battle(s).skills.find(skill=>skill.id==='dodge').leaveStep,false);
+});
 function seventhRound(){
   const s=R.fresh(1,2);
   s.items=[

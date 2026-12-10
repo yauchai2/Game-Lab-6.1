@@ -7,9 +7,9 @@
   <title>裂印 · 苔門地窟</title>
   <link rel="icon" href="data:,">
   <link rel="stylesheet" href="style.css?v=9">
-  <link rel="stylesheet" href="field.css?v=12">
-  <script defer src="rules.js?v=12"></script>
-  <script defer src="battle.js?v=11"></script>
+  <link rel="stylesheet" href="field.css?v=13">
+  <script defer src="rules.js?v=13"></script>
+  <script defer src="battle.js?v=13"></script>
   <script defer src="vendor/matter-0.20.0.min.js"></script>
   <script defer src="reserve.js?v=9"></script>
   <script defer src="combat-fx.js?v=10"></script>
@@ -18,13 +18,14 @@
   <script defer src="hub.js?v=10"></script>
   <script defer src="fusion-lines.js?v=9"></script>
   <script defer src="watch-trial.js?v=11"></script>
-  <script defer src="game.js?v=12"></script>
+  <script defer src="ranger-trial.js?v=13"></script>
+  <script defer src="game.js?v=13"></script>
 </head>
 <body><div id="stage"><main id="app" class="on-home">
   <section id="home" aria-label="冒險營地">
     <header class="camp-head">
       <div class="camp-brand"><canvas data-art="compass" aria-hidden="true"></canvas><b>裂印</b></div>
-      <div class="camp-resources"><button id="homeTrial">候勢試演</button><span title="成長訓練與地下城獎勵"><canvas data-art="star" aria-hidden="true"></canvas>星砂 <b id="campStars">8</b></span><button id="homeHelp" aria-label="玩法說明">?</button></div>
+      <div class="camp-resources"><button id="homeTrial">候勢試演</button><button id="homeRanger">留步試演</button><span title="成長訓練與地下城獎勵"><canvas data-art="star" aria-hidden="true"></canvas>星砂 <b id="campStars">8</b></span><button id="homeHelp" aria-label="玩法說明">?</button></div>
     </header>
     <div class="camp-main" id="campMain">
       <section id="adventurePage" class="expedition" aria-labelledby="homeTitle">
@@ -56,7 +57,7 @@
     </div>
     <div class="matchup">
       <div class="unit player">
-        <button id="hero" aria-label="點選冒險者開合符印冊"><span class="pawn knight" aria-hidden="true"><canvas data-art="hero"></canvas></span><strong>冒險者</strong></button>
+        <button id="hero" aria-label="開合符印冊"><span class="pawn knight" aria-hidden="true"><canvas data-art="hero"></canvas></span><strong id="heroName">冒險者</strong></button>
         <button class="vitals hero-vitals" id="heroVitals" title="查看生命與護盾">
           <span class="vital-label life-label" id="lifeLabel">生命</span><span class="health-track"><i id="healthFill"></i></span><b id="healthVal"></b>
           <span class="vital-label shield-label" id="shieldLabel">護盾</span><span class="shield-track"><i id="shieldFill"></i></span><b id="blockVal"></b>
@@ -103,6 +104,7 @@
       <div class="report-scene"><div id="reportPawn" aria-hidden="true"></div><div id="reportRoute" aria-label="本區進度"></div></div>
       <dl class="defense-summary" aria-label="本場承傷"><div><dt>護盾吸收</dt><dd id="absorbedTotal"></dd></div><div><dt>生命損失</dt><dd id="lostTotal"></dd></div><div><dt>實際回血</dt><dd id="healTotal"></dd></div></dl>
       <p id="routeReward" hidden></p>
+      <p id="rangerSummary" hidden></p>
       <div id="reportTabs" class="folio-tabs"></div><div id="reportRows"></div><footer id="reportFoot"></footer>
     </div>
   </section>

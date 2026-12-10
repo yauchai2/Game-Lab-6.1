@@ -97,12 +97,12 @@ const Rift = (() => {
     ]}}
   ];
   const region=s=>regions[s.region??0];
-  const routes=s=>s.region===1&&s.level===2&&!s.challenge&&!s.watchTrial?clockRoutes:null;
+  const routes=s=>s.region===1&&s.level===2&&!s.challenge&&!s.watchTrial&&!s.rangerTrial?clockRoutes:null;
   function currentRoute(s){
     const choices=routes(s);
     return choices&&(choices.find(route=>route.id===s.route)||choices[0]);
   }
-  const encounter=s=>s.challenge?.encounter||currentRoute(s)?.encounter||region(s).foes[s.level];
+  const encounter=s=>s.rangerTrial?.encounter||s.challenge?.encounter||currentRoute(s)?.encounter||region(s).foes[s.level];
   function selectRoute(s,id){
     if(s.phase!=='shop'||!routes(s)?.some(route=>route.id===id))return false;
     s.route=id;
@@ -142,6 +142,11 @@ const Rift = (() => {
   }
   function occupies(i,x,y) {
     return i.x!=null&&geometry(i.id,i.rot).cells.some(([a,b])=>i.x+a===x&&i.y+b===y);
+  }
+  function canLeaveStep(s,skill){
+    if(s.heroClass!=='ranger'||skill.id!=='dodge'||skill.rank!==0||skill.x==null)return false;
+    const [dx,dy]=dirs[skill.rot],x=skill.x+dx,y=skill.y+dy;
+    return s.open.includes(key(x,y))&&!s.items.some(item=>occupies(item,x,y));
   }
   function fits(s,i,x,y,rot,except=[]) {
     const others=s.items.filter(j=>j.uid!==i.uid&&!except.includes(j.uid)&&j.x!=null);
@@ -264,5 +269,5 @@ const Rift = (() => {
     s.phase='shop';
     return true;
   }
-  return {defs,dirs,ranks,pets,strength,shieldLimit,openingShield,wardCast,relayDelay,prices,rollOdds,recipes,formulas,accepts,encounters,regions,region,encounter,routes,currentRoute,selectRoute,clockPassCell,delve,key,fresh,geometry,occupies,fits,locate,buy,roll,combinations,fusionPosition,merge,shopPairs,buyMerged,links,adjacent,reserveLimit,reserveCount,starterCells,total};
+  return {defs,dirs,ranks,pets,strength,shieldLimit,openingShield,wardCast,relayDelay,prices,rollOdds,recipes,formulas,accepts,encounters,regions,region,encounter,routes,currentRoute,selectRoute,clockPassCell,delve,key,fresh,geometry,occupies,canLeaveStep,fits,locate,buy,roll,combinations,fusionPosition,merge,shopPairs,buyMerged,links,adjacent,reserveLimit,reserveCount,starterCells,total};
 })();

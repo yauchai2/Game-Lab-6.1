@@ -6,8 +6,10 @@ class Battle {
     this.maxHP=run.maxHP||30;this.wards=[];
     this.defense={absorbed:0,lost:0,healed:0};
     this.log=[];this.done=false;this.won=false;
-    this.enemies=Rift.encounter(run).units.map(([name,pos,hp,first,cd,hit,start,wind,period,heavy])=>({
-      name,pos,hp,max:hp,first,cd,hit,remaining:first*10,cool: start==null?Infinity:start*10,wind,period,heavy,charge:null,redirect:null,ice:0,thaw:0
+    const encounter=Rift.encounter(run);
+    this.duration=encounter.duration??Infinity;
+    this.enemies=encounter.units.map(([name,pos,hp,first,cd,hit,start,wind,period,heavy])=>({
+      name,pos,hp,max:hp,first,cd,hit,remaining:first==null?Infinity:first*10,cool:start==null?Infinity:start*10,wind,period,heavy,charge:null,redirect:null,ice:0,thaw:0
     }));
     this.skills=Battle.prepareSkills(run);
     this.stats=new Map(this.skills.map(s=>[s.uid,{id:s.id,name:Rift.defs[s.id].name,rank:s.rank,damage:0,guard:0,casts:0}]));
@@ -20,7 +22,7 @@ class Battle {
     return run.items.filter(i=>i.x!=null&&!Rift.defs[i.id].gem).map(i=>{
       const gems=connections.get(i.uid).map(g=>g.id);
       const d=Rift.defs[i.id],first=d.first-(gems.includes('early')?6:0);
-      return {...i,anchor:anchor(i),gems,first,next:first,last:-1,firstCast:null,waitUntil:null,spent:false};
+      return {...i,anchor:anchor(i),gems,first,next:first,last:-1,firstCast:null,waitUntil:null,spent:false,leaveStep:Rift.canLeaveStep(run,i)};
     }).sort((a,b)=>a.anchor-b.anchor);
   }
   record(text){this.log.push({t:this.tick,text});}
@@ -99,8 +101,13 @@ class Battle {
         if(heal)this.heal(heal);
         break;
       }
-      case 'dodge':
-        this.dodge={value:Math.max(val,this.dodge?.value||0),until:this.tick+20};this.record('側閃就緒');break;
+      case 'dodge':{
+        const value=s.leaveStep?2:val;
+        const current=this.dodge;
+        const guard=current?.value>value?current:{value,uses:s.leaveStep?2:1,leaveStep:s.leaveStep};
+        this.dodge={...guard,until:this.tick+20};
+        this.record(s.leaveStep?'留步就緒 · 兩次各減 2':'側閃就緒');break;
+      }
       case 'mirror':
         this.shield(6,s);this.mirrors.push({s,until:this.tick+30});break;
       case 'fire':case 'frost':
@@ -134,14 +141,18 @@ class Battle {
     }
     if(e.hp<=0)return;
     if(redirect){this.harm(redirect,n,'倒戈',e.redirectSkill,'redirect',e.pos);return;}
-    const damage=Math.max(0,n-(this.dodge?.value||0));
-    this.dodge=null;
+    const dodge=this.dodge;
+    const damage=Math.max(0,n-(dodge?.value||0));
+    if(dodge){
+      const uses=(dodge.uses??1)-1;
+      this.dodge=uses>0?{...dodge,uses}:null;
+    }
     const absorbed=Math.min(this.block,damage);
     const lost=Math.min(this.hp,damage-absorbed);
     this.block-=absorbed;this.hp-=lost;
     this.defense.absorbed+=absorbed;this.defense.lost+=lost;
     const evaded=n-damage,broken=absorbed>0&&this.block===0;
-    const result=[evaded&&'側閃 '+evaded,absorbed&&'護盾吸收 '+absorbed,broken&&'破盾',lost&&'生命 −'+lost].filter(Boolean);
+    const result=[evaded&&(dodge.leaveStep?'留步 ':'側閃 ')+evaded,absorbed&&'護盾吸收 '+absorbed,broken&&'破盾',lost&&'生命 −'+lost].filter(Boolean);
     this.record(e.name+' → '+result.join(' · '));
     this.effect(heavy?'heavy':'enemy','hero',{origin:e.pos,damage:lost,absorbed,evaded,broken});
     if(absorbed&&this.hp>0) {
@@ -184,8 +195,9 @@ class Battle {
       this.effect('fatigue','hero',{damage:lost});
       for(const e of this.enemies)this.harm(e,fatigue,'疲勞',null,'fatigue','ground');
     }
-    this.done=this.hp<=0||!this.target();this.won=this.done&&this.hp>0;
-    if(this.done)this.record(this.won?'戰鬥勝利':'戰鬥失敗');
+    this.done=this.hp<=0||!this.target()||t>=this.duration;
+    this.won=this.done&&this.hp>0;
+    if(this.done)this.record(t>=this.duration&&this.won?'試演完成':this.won?'戰鬥勝利':'戰鬥失敗');
   }
   step(){if(!this.done){this.tick++;this.resolve();}}
 }

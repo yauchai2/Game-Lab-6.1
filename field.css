@@ -192,7 +192,11 @@ body,html,#stage{background:#243e4b}
   .compact .fighting #lastEvent{top:3px;left:6px;transform:none;max-width:calc(100% - 72px)}
 }
 
-#homeTrial{padding:7px 12px;border:1px solid #91a990;border-radius:6px;background:#e6ead2;color:#305849;box-shadow:none}
+#homeTrial,#homeRanger{padding:7px 12px;border:1px solid #91a990;border-radius:6px;background:#e6ead2;color:#305849;box-shadow:none;white-space:nowrap}
+@media (max-width:420px){
+  #homeTrial,#homeRanger{padding-inline:6px;font-size:12px}
+  .camp-resources{gap:5px}
+}
 #overlay[data-page=watch-trial] .dialog{width:min(435px,96%);padding:16px}
 .trial-rounds{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:10px 0 14px}
 .trial-rounds button{min-height:44px;font-size:12px;color:#d3dfcf}
@@ -227,8 +231,23 @@ body,html,#stage{background:#243e4b}
 #routeChoice [aria-pressed=true] #sideReward{color:#ffe0a5}
 .cell.clock-space{color:#ffe0a5;font:700 12px var(--mono)}
 .cell.clock-space.locked{border:1px dashed #d8be7a}
-#routeReward{
+#routeReward,#rangerSummary{
   margin:0 0 6px;padding:5px 9px;text-align:center;background:#346157;color:#fff0bf;
   border-radius:5px;font-weight:700;font-size:13px;
 }
 @media (max-width:390px){#routeChoice button{padding-inline:6px}#routeChoice button b{font-size:14px}}
+
+#overlay[data-page=ranger-trial] .dialog{width:min(420px,96%);padding:14px}
+.ranger-board{grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:repeat(2,46px)}
+.ranger-board .trial-fire{grid-column:span 2;background:repeating-linear-gradient(90deg,#f4bd8a 0 calc(50% - 1px),#bd8a63 calc(50% - 1px) 50%)}
+.ranger-board .ranger-empty,.ranger-board #rangerFork[aria-pressed=false]{background:#284751;color:#d2e1d5;border:1px dashed #77978d}
+.ranger-board #rangerFork{background:#add3a3}
+.ranger-board button{padding:0;line-height:1.15;touch-action:manipulation;user-select:none;-webkit-touch-callout:none}
+.ranger-board [data-facing=true]{outline:2px solid #f5d598;outline-offset:-2px}
+.ranger-board small,.step-preview small{display:block}
+.step-preview small{color:#cadacb}
+#launchRanger{width:100%;min-height:42px}
+.cell[data-step-arrow]::after{
+  content:attr(data-step-arrow);position:absolute;top:0;right:2px;color:#243e49;
+  font:800 15px var(--mono);pointer-events:none;
+}
