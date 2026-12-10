@@ -10,7 +10,7 @@ const Rift = (() => {
     [45,35,15,5],[42,35,17,6],[39,35,19,7],[36,35,21,8]
   ];
   const rollOdds=s=>oddsByRound[(s.region??0)*4+s.level];
-  const ink = {steel:'#c1cbc3',fire:'#e49c69',ice:'#8fc2d3',earth:'#c8b886',gem:'#a8cfa4',light:'#d7ce88'};
+  const ink = {steel:'#c1c1be',fire:'#d0c9bd',ice:'#afbac0',earth:'#b4ac9e',gem:'#cac6bd',light:'#e1dbcf'};
   function skill(name,mark,element,shape,first,cd,values,desc,tag='',ports=[],min=0) {
     return {name,mark,color:ink[element],shape,first,cd,values,desc,tag,ports,min,gem:false};
   }

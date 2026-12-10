@@ -5,12 +5,26 @@ const {defs,ranks,geometry,encounters}=Rift;
 const saveKey='rift-seal.chapter-one.v1';
 function load(){
   try{const s=JSON.parse(localStorage.getItem(saveKey));if(s&&['shop','expand','won','lost'].includes(s.phase)&&Rift.region(s)&&encounters[s.level]&&Array.isArray(s.items)&&s.items.every(i=>defs[i.id]))return s;}catch{}
-  return Rift.fresh();
+  return null;
 }
-let run=load(), battle=null, sel=null, paused=false, practice=false, speed=1, dragging=false, grab=[0,0], modal='', accum=0;
+const checkpoint=load();
+let hasRun=!!checkpoint, onHome=true;
+let run=checkpoint||Rift.fresh(), battle=null, sel=null, paused=false, practice=false, speed=1, dragging=false, grab=[0,0], modal='', accum=0;
 let bookOpen=true, gesture=null, suppressClick=false, statusTimer, inspectOpen=false;
 const compactLayout=matchMedia('(max-width: 700px), (max-width: 1100px) and (any-pointer: coarse), (max-width: 1100px) and (orientation: portrait)');
 const inShop=()=>run.phase==='shop';
+const tray=new ReserveTray($('reserve'),item=>{
+  const b=button('',event=>tapItem(event,item));
+  b.className='reserve-piece';b.dataset.pick='item:'+item.uid;
+  b.title=defs[item.id].name+' · '+ranks[item.rank];b.setAttribute('aria-label',b.title);
+  b.innerHTML=mini(item.id,item.rot);
+  const squares=b.querySelectorAll('.tile-shape>span');
+  geometry(item.id,item.rot).cells.forEach(([x,y],index)=>{
+    squares[index].dataset.dx=x;squares[index].dataset.dy=y;
+  });
+  squares[0].dataset.mark=defs[item.id].mark;
+  return b;
+});
 function setBook(open){
   bookOpen=open;
   $('workbench').classList.toggle('stowed',!open);
@@ -45,15 +59,15 @@ function mini(id,rot=0){
 }
 function button(label,fn,disabled=false){const b=document.createElement('button');b.textContent=label;b.disabled=disabled;b.onclick=fn;return b;}
 function showDialog(title,html,type='info'){
-  modal=type;$('overlay').dataset.page=type;$('dialogTitle').textContent=title;$('dialogBody').innerHTML=html;$('overlay').hidden=false;
+  modal=type;$('home').inert=onHome;$('overlay').dataset.page=type;$('dialogTitle').textContent=title;$('dialogBody').innerHTML=html;$('overlay').hidden=false;
   $('thread').hidden=true;$('schedule').open=false;
   $('overlay').querySelector('.dialog').scrollTop=0;$('close').focus({preventScroll:true});
 }
-function dismiss(){modal='';$('overlay').hidden=true;accum=0;showThread();}
+function dismiss(){modal='';$('home').inert=false;$('overlay').hidden=true;accum=0;showThread();if(onHome)$('homePlay').focus({preventScroll:true});}
 function openHelp(){
   const controls=compactLayout.matches?'先點選拼塊，再點「旋轉」或「詳情」。可在詳情裡鎖定或出售。':'拿起拼塊後按 R 旋轉，或按 Esc 放回。點選拼塊可查看數值、鎖定或出售。';
   const fusion=compactLayout.matches?'可拖疊兩件相容材料，或依次點選兩件材料，預覽合成。':'把相容的兩件材料拖到一起，放手可預覽合成。';
-  showDialog('操作說明','<ol class="how"><li>將攤上的符印拖入冊中購買。點價格可自動收納，也可先點符印再點空格。</li><li>'+controls+'兩個備用欄可暫存任意形狀。</li><li>將寶石邊緣的短線對準相容技能的接口。兩端相接時會亮起綠框，點符印冊頂部的「時序」可查看已接通的寶石。</li><li>'+fusion+'兩件同名同階技能可升階。高級火矢配高級地裂可合成熔岩裂口，完整配方收錄在「合成」。</li><li>按「試演」可用目前的技能盤試打同一場敵人，結束後回到戰前整備。開戰後技能依各自的 CD 自動施放。暫停後按「前進 1 秒」，可逐步核對倒數和戰鬥紀錄。打贏前兩關可各選兩個相鄰格擴充。每四戰擊敗一名首領，可攜帶技能盤與金幣前往下一區，直至第十二戰。</li></ol><p>整備進度會儲存在此瀏覽器。戰鬥中重新開啟會回到戰前整備。</p>');
+  showDialog('操作說明','<ol class="how"><li>將攤上的符印拖入冊中購買。點價格可自動收納，也可先點符印再點空格。</li><li>'+controls+'右側最多暫存兩枚符印。把符印放開，它會落下堆疊；再拖回技能盤即可參戰。</li><li>將寶石邊緣的短線對準相容技能的接口。兩端相接時接口會亮起，點符印冊頂部的「時序」可查看已接通的寶石。</li><li>'+fusion+'兩件同名同階技能可升階。高級火矢配高級地裂可合成熔岩裂口，完整配方收錄在「合成」。</li><li>按「試演」可用目前的技能盤試打同一場敵人，結束後回到戰前整備。開戰後技能依各自的 CD 自動施放。暫停後按「前進 1 秒」，可逐步核對倒數和戰鬥紀錄。打贏前兩關可各選兩個相鄰格擴充。每四戰擊敗一名首領，可攜帶技能盤與金幣前往下一區，直至第十二戰。</li></ol><p>整備進度會儲存在此瀏覽器。戰鬥中重新開啟會回到戰前整備。</p>');
 }
 function catalog(filter='全部',id=null){
   const filters=['全部','技能','寶石','合成'];
@@ -199,16 +213,16 @@ function purchase(n,at){
   if(run.gold<offer.price){info('金幣不足。');return;}
   const i=Rift.buy(run,n,at,sel?.kind==='shop'&&sel.n===n?sel.rot:0);
   if(!i){info('無法放入這個位置。請檢查空格、備用欄及同名上限。');return;}
-  pick('item',i.uid);commit('已購買'+defs[i.id].name+'，放入'+(i.x==null?'備用欄':'技能盤')+'。');
+  pick('item',i.uid);commit('已購買'+defs[i.id].name+'，放入'+(i.x==null?'備用欄':'技能盤')+'。');return i;
 }
 function place(x,y){
   const i=selection();
   if(!inShop()||!i)return;
   const at={x,y,rot:sel.rot};
-  if(sel.kind==='shop'){purchase(sel.n,at);return;}
+  if(sel.kind==='shop')return purchase(sel.n,at);
   if(x==null&&run.items.filter(j=>j.x==null&&j.uid!==i.uid).length>=2){info('兩個備用欄都已使用。');return;}
   if(x!=null&&!Rift.fits(run,i,x,y,sel.rot)){info('放置失敗，請檢查重疊、邊界與同名技能上限。');return;}
-  Object.assign(i,at);commit(x==null?'已放入備用欄。':'已放置'+defs[i.id].name+'。');
+  Object.assign(i,at);commit(x==null?'已放入備用欄。':'已放置'+defs[i.id].name+'。');return i;
 }
 function rotate(){
   const i=selection();if(!inShop()||!i)return;
@@ -324,6 +338,7 @@ function finishGesture(cancel=false){
     suppressClick=true;
     if(cancel){sel=gesture.previous;if(!gesture.wasOpen)setBook(false);}
   }
+  tray.release();
   const id=gesture.pointerId;
   gesture=null;dragging=false;grab=[0,0];$('carry').hidden=true;$('app').classList.remove('carrying','carrying-owned');
   clearGhost();if($('app').hasPointerCapture(id))$('app').releasePointerCapture(id);
@@ -333,14 +348,18 @@ document.addEventListener('pointerdown',ev=>{
   if(gesture||!ev.isPrimary||ev.button!==0)return;
   suppressClick=false;
   const source=ev.target.closest('[data-pick]');
-  if(modal||!inShop()||!source||ev.target.closest('.buy-price'))return;
+  if(onHome||modal||!inShop()||!source||ev.target.closest('.buy-price'))return;
   const [kind,num]=source.dataset.pick.split(':');
-  gesture={kind,n:Number(num),pointerId:ev.pointerId,dx:Number(source.dataset.dx||0),dy:Number(source.dataset.dy||0),
-    fromX:ev.clientX,fromY:ev.clientY,lastX:ev.clientX,lastY:ev.clientY,previous:sel?{...sel}:null,wasOpen:bookOpen};
+  if(source.classList.contains('reserve-piece'))tray.pickUp(Number(num));
+  const anchor=ev.target.closest('[data-dx]')||source;
+  gesture={kind,n:Number(num),pointerId:ev.pointerId,dx:Number(anchor.dataset.dx||0),dy:Number(anchor.dataset.dy||0),
+    fromX:ev.clientX,fromY:ev.clientY,lastX:ev.clientX,lastY:ev.clientY,lastTime:ev.timeStamp,vx:0,vy:0,previous:sel?{...sel}:null,wasOpen:bookOpen};
 });
 document.addEventListener('pointermove',ev=>{
   if(!gesture||ev.pointerId!==gesture.pointerId)return;
-  gesture.lastX=ev.clientX;gesture.lastY=ev.clientY;
+  const elapsed=Math.max(8,ev.timeStamp-gesture.lastTime);
+  gesture.vx=(ev.clientX-gesture.lastX)*16.67/elapsed;gesture.vy=(ev.clientY-gesture.lastY)*16.67/elapsed;
+  gesture.lastX=ev.clientX;gesture.lastY=ev.clientY;gesture.lastTime=ev.timeStamp;
   if(!dragging){
     if(Math.hypot(ev.clientX-gesture.fromX,ev.clientY-gesture.fromY)<(ev.pointerType==='touch'?8:5))return;
     const {kind,n,dx,dy}=gesture;
@@ -349,7 +368,7 @@ document.addEventListener('pointermove',ev=>{
     grab=[dx,dy];
     const i=selection();
     // Keep the same grabbed cell when a rotation is pending.
-    if(kind==='item'&&i.x!=null){
+    if(kind==='item'){
       for(let r=i.rot;r!==sel.rot;r=(r+1)%4)grab=[geometry(i.id,r).h-1-grab[1],grab[0]];
     }
     dragging=true;inspectOpen=false;setBook(true);renderBoard();renderInspector();$('app').setPointerCapture(ev.pointerId);
@@ -371,10 +390,14 @@ document.addEventListener('pointerup',ev=>{
     const item=selection();finishGesture();render();sellPrompt(item);return;
   }
   if(!cell&&!reserve){finishGesture(true);return;}
+  const {vx,vy,lastTime}=gesture, moving=ev.timeStamp-lastTime<100;
   const offset=grab.slice();finishGesture();
-  if(cell){const [x,y]=cell.dataset.cell.split(',').map(Number);place(x-offset[0],y-offset[1]);}
-  else place(null,null);
-  render();
+  if(cell){const [x,y]=cell.dataset.cell.split(',').map(Number);if(!place(x-offset[0],y-offset[1]))render();}
+  else{
+    const item=place(null,null);
+    if(item)tray.toss(item.uid,ev.clientX,ev.clientY,moving?vx:0,moving?vy:0);
+    else render();
+  }
 });
 document.addEventListener('click',ev=>{if(suppressClick&&ev.detail){ev.preventDefault();ev.stopPropagation();suppressClick=false;}},true);
 document.addEventListener('pointercancel',ev=>{if(gesture?.pointerId===ev.pointerId)finishGesture(true);});
@@ -446,14 +469,14 @@ function renderBoard(){
   }
 }
 function renderReserve(){
-  const r=$('reserve');r.replaceChildren();
   const stored=run.items.filter(i=>i.x==null);
-  for(let n=0;n<2;n++){
-    const i=stored[n],b=button(i?defs[i.id].name:'＋',event=>{if(i)tapItem(event,i);else if(inShop())place(null,null);});
-    b.title=i?defs[i.id].name:'存入選取的拼塊';if(i)b.dataset.pick='item:'+i.uid;
-    if(i&&sel?.kind==='shop'&&Rift.shopPairs(run,sel.n).some(c=>c.a.uid===i.uid))b.classList.add('ingredient');
-    if(i&&sel?.kind==='item'&&sel.n===i.uid)b.style.borderColor='var(--accent)';
-    r.append(b);
+  tray.sync(stored);
+  $('reserveCount').textContent=stored.length+'/2';
+  $('reserve').toggleAttribute('data-empty',stored.length===0);
+  const matches=sel?.kind==='shop'?Rift.shopPairs(run,sel.n):[];
+  for(const [uid,{button}] of tray.entries){
+    button.classList.toggle('ingredient',matches.some(c=>c.a.uid===uid));
+    button.setAttribute('aria-pressed',String(sel?.kind==='item'&&sel.n===uid));
   }
 }
 function sellPrompt(item){
@@ -642,14 +665,45 @@ function outcome(){
     const title=won?(next?Rift.region(run).name+'已通關':'十二道封印已合攏'):'挑戰結束';
     const story=won?(next?'石衛倒下，通往'+next.name+'的路開啟了。':'最後一枚白枝符印亮起，祭壇重歸平靜。'):'你的技能盤止步於'+Rift.encounter(run).name+'。';
     const onward=won&&next?'<button class="primary" id="delve">前往'+next.name+'</button>':'';
-    showDialog(title,'<p>'+story+'</p><div class="result-num">'+(won?roundNumber():roundNumber()-1)+' / 12</div><p>剩餘 '+run.gold+' 金</p>'+onward+' <button id="again" class="'+(onward?'':'primary')+'">重新挑戰</button>','result');
+    showDialog(title,'<p>'+story+'</p><div class="result-num">'+(won?roundNumber():roundNumber()-1)+' / 12</div><p>剩餘 '+run.gold+' 金</p>'+onward+' <button id="again" class="'+(onward?'':'primary')+'">重新挑戰</button> <button id="outHome">返回首頁</button>','result');
+    $('outHome').onclick=goHome;
     if(onward)$('delve').onclick=()=>{
       if(Rift.delve(run)){dismiss();setBook(true);commit('進入'+Rift.region(run).name+'，靈火已補滿。');}
     };
     $('again').onclick=newRun;
   }
 }
-function newRun(){run=Rift.fresh();battle=null;paused=false;practice=false;speed=1;sel=null;accum=0;dismiss();setBook(true);commit('已開始新挑戰。選購技能，準備迎戰晶甲蟲。');}
+function newRun(){
+  hasRun=true;onHome=false;$('home').hidden=true;$('app').classList.remove('on-home');
+  run=Rift.fresh();battle=null;paused=false;practice=false;speed=1;sel=null;accum=0;
+  dismiss();setBook(true);commit('已開始新挑戰。選購技能，準備迎戰晶甲蟲。');
+  $('action').focus({preventScroll:true});
+}
+function goHome(){
+  if(gesture)finishGesture(true);
+  dismiss();sel=null;inspectOpen=false;accum=0;
+  $('status').classList.remove('show');$('schedule').open=false;
+  onHome=true;$('home').hidden=false;$('app').classList.add('on-home');document.title='裂印';
+  $('homePlay').textContent=!hasRun?'開始冒險':battle?.done||['won','lost'].includes(run.phase)?'查看戰果':'繼續冒險';
+  $('homeNew').hidden=!hasRun;$('homeCheckpoint').hidden=!hasRun;
+  if(hasRun){
+    const phase=battle?(battle.done?'戰鬥結束':practice?'試演中':'戰鬥中'):({expand:'擴充中',won:'已通關',lost:'挑戰結束',shop:'整備中'}[run.phase]);
+    $('homeCheckpoint').textContent=Rift.region(run).name+' · '+roundNumber()+' / 12 · '+phase;
+  }
+  $('homePlay').focus({preventScroll:true});
+}
+function enterGame(){
+  if(!hasRun){newRun();return;}
+  onHome=false;$('app').classList.remove('on-home');$('home').hidden=true;accum=0;
+  render();$('menu').focus({preventScroll:true});outcome();
+}
+$('homePlay').onclick=enterGame;
+$('homeNew').onclick=restartPrompt;
+$('homeHelp').onclick=openHelp;
+$('reserveDrop').onclick=()=>{
+  if(inShop()&&selection())place(null,null);
+  else if(inShop())info('將符印拖入這裡，或先點符印再點此處。');
+};
 function beginBattle(trial){
   if(!inShop()||modal)return;
   save();practice=trial;reportMetric='damage';run.phase='battle';battle=new Battle(run);
@@ -702,10 +756,11 @@ document.addEventListener('pointerdown',ev=>{
 });
 $('hero').onclick=()=>setBook(!bookOpen);
 $('menu').onclick=()=>{
-  showDialog('遊戲選單','<div class="menu-options"><button id="menuAtlas">符印圖鑑</button><button id="help">操作說明</button><button id="restart">重新開始挑戰</button></div>');
-  $('menuAtlas').onclick=()=>catalog();$('help').onclick=openHelp;$('restart').onclick=restartPrompt;
+  showDialog('遊戲選單','<div class="menu-options"><button id="menuAtlas">符印圖鑑</button><button id="help">操作說明</button><button id="menuHome">返回首頁</button><button id="restart">重新開始挑戰</button></div>');
+  $('menuHome').onclick=goHome;$('menuAtlas').onclick=()=>catalog();$('help').onclick=openHelp;$('restart').onclick=restartPrompt;
 };
 document.addEventListener('keydown',e=>{
+  if(onHome){if(e.key==='Escape'&&modal)dismiss();return;}
   if(e.key==='Escape'){if(gesture){finishGesture(true);return;}if(modal)dismiss();else{$('schedule').open=false;sel=null;render();}return;}
   if(modal||e.repeat||battle?.done)return;
   if(e.key.toLowerCase()==='r')rotate();
@@ -723,7 +778,7 @@ function resize(){
 addEventListener('resize',resize);compactLayout.addEventListener('change',resize);
 $('schedule').open=false;
 resize();setBook(true);
-render();if(run.phase==='expand')info('點選符印冊的亮色格，擴充容量。');outcome();
+goHome();
 function advanceBattle(ticks){
   for(let n=0;n<ticks&&!battle.done;n++)battle.step();
   if(battle.done){
@@ -734,7 +789,8 @@ $('stepBattle').onclick=()=>{if(battle&&!battle.done&&paused&&!modal)advanceBatt
 let prev=performance.now();
 function frame(now){
   const delta=Math.min(200,now-prev);prev=now;
-  if(battle&&!battle.done&&!paused&&!modal){
+  if(!onHome&&bookOpen&&!modal&&!document.hidden)tray.advance(delta);
+  if(!onHome&&battle&&!battle.done&&!paused&&!modal){
     accum+=delta*speed;
     const ticks=Math.floor(accum/100);
     if(ticks){accum-=ticks*100;advanceBattle(ticks);}
