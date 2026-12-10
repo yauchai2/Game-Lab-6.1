@@ -2,20 +2,23 @@
 class Battle {
   constructor(run) {
     this.tick=0;this.hp=run.hp;this.block=0;this.dodge=null;this.mirrors=[];this.waves=[];this.traps=[];
-    this.log=[];this.hits=[];this.done=false;this.won=false;
+    this.log=[];this.done=false;this.won=false;
     this.enemies=Rift.encounter(run).units.map(([name,pos,hp,first,cd,hit,start,wind,period,heavy])=>({
       name,pos,hp,max:hp,first,cd,hit,remaining:first*10,cool: start==null?Infinity:start*10,wind,period,heavy,charge:null,redirect:null,ice:0,thaw:0
     }));
+    this.skills=Battle.prepareSkills(run);
+    this.stats=new Map(this.skills.map(s=>[s.uid,{id:s.id,name:Rift.defs[s.id].name,rank:s.rank,damage:0,guard:0,casts:0}]));
+    this.energy=run.energy??5;
+    this.record('戰鬥開始');this.resolve();
+  }
+  static prepareSkills(run){
     const connections=Rift.links(run);
     const anchor=i=>Math.min(...Rift.geometry(i.id,i.rot).cells.map(([x,y])=>(y+i.y)*5+x+i.x));
-    this.skills=run.items.filter(i=>i.x!=null&&!Rift.defs[i.id].gem).sort((a,b)=>anchor(a)-anchor(b)).map(i=>{
+    return run.items.filter(i=>i.x!=null&&!Rift.defs[i.id].gem).map(i=>{
       const gems=connections.get(i.uid).map(g=>g.id);
       const d=Rift.defs[i.id],first=d.first-(gems.includes('early')?6:0);
-      return {...i,gems,first,next:first,last:-1,spent:false};
-    });
-    this.stats=new Map(this.skills.map(s=>[s.uid,{id:s.id,name:Rift.defs[s.id].name,rank:s.rank,damage:0,guard:0,casts:0}]));
-    this.energy=run.energy??5;this.lastWard=-Infinity;
-    this.record('戰鬥開始');this.resolve();
+      return {...i,anchor:anchor(i),gems,first,next:first,last:-1,spent:false};
+    }).sort((a,b)=>a.anchor-b.anchor);
   }
   record(text){this.log.push({t:this.tick,text});}
   target(interrupt=false) {
@@ -30,14 +33,13 @@ class Battle {
   }
   lightWard(){
     if(this.done||this.energy<1||this.block>=15)return false;
-    this.energy--;this.lastWard=this.tick;this.tally('苔燈靈','casts',1);
+    this.energy--;this.tally('苔燈靈','casts',1);
     this.record('苔燈靈 · 護身');this.shield(4,'苔燈靈');return true;
   }
   harm(e,n,label,source) {
     if(!e||e.hp<=0)return;
     this.tally(source??label,'damage',Math.min(e.hp,n));
     e.hp=Math.max(0,e.hp-n);this.record(label+' → '+e.name+' −'+n);
-    this.hits.push({t:this.tick,pos:e.pos,n,label});
   }
   freeze(e){if(e.hp>0){e.ice=Math.min(3,e.ice+1);e.thaw=this.tick+30;}}
   stop(e,s,redirect) {
@@ -98,7 +100,6 @@ class Battle {
     this.dodge=null;
     const absorbed=Math.min(this.block,damage);
     this.block-=absorbed;this.hp=Math.max(0,this.hp-damage+absorbed);
-    this.hits.push({t:this.tick,pos:-1,n:damage-absorbed});
     this.record(e.name+' → 英雄 −'+(damage-absorbed)+(absorbed?'（格擋 '+absorbed+'）':''));
     if(absorbed&&this.hp>0) {
       const mirrors=this.mirrors;this.mirrors=[];
@@ -138,7 +139,6 @@ class Battle {
     }
     this.done=this.hp<=0||!this.target();this.won=this.done&&this.hp>0;
     if(this.done)this.record(this.won?'戰鬥勝利':'戰鬥失敗');
-    this.hits=this.hits.filter(h=>t-h.t<9);
   }
   step(){if(!this.done){this.tick++;this.resolve();}}
 }
