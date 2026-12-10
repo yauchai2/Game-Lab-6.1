@@ -3,30 +3,44 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-  <meta name="theme-color" content="#191918">
+  <meta name="theme-color" content="#315d68">
   <title>裂印 · 苔門地窟</title>
   <link rel="icon" href="data:,">
-  <link rel="stylesheet" href="style.css?v=6">
-  <script defer src="rules.js?v=6"></script>
-  <script defer src="battle.js?v=6"></script>
+  <link rel="stylesheet" href="style.css?v=7">
+  <link rel="stylesheet" href="field.css?v=7">
+  <script defer src="rules.js?v=7"></script>
+  <script defer src="battle.js?v=7"></script>
   <script defer src="vendor/matter-0.20.0.min.js"></script>
-  <script defer src="reserve.js?v=6"></script>
-  <script defer src="combat-fx.js?v=6"></script>
-  <script defer src="game.js?v=6"></script>
+  <script defer src="reserve.js?v=7"></script>
+  <script defer src="combat-fx.js?v=7"></script>
+  <script defer src="journal.js?v=7"></script>
+  <script defer src="field-art.js?v=7"></script>
+  <script defer src="hub.js?v=7"></script>
+  <script defer src="game.js?v=7"></script>
 </head>
 <body><div id="stage"><main id="app" class="on-home">
-  <section id="home" aria-labelledby="homeTitle">
-    <div class="gate-scene" aria-hidden="true"><div class="stone-gate"><i class="gate-floor"></i><i class="gate-left"></i><i class="gate-left-face"></i><i class="gate-right"></i><i class="gate-right-face"></i><i class="gate-crown"></i><i class="gate-cap"></i><i class="gate-seal"></i></div></div>
-    <div class="home-menu">
-      <p class="home-chapter">第一章 · 苔門地窟</p><h1 id="homeTitle">裂印</h1>
-      <p class="home-intro">排列技能，接通寶石，穿過十二道封印。</p>
-      <div class="home-actions"><button id="homePlay" class="primary">開始冒險</button><p id="homeCheckpoint" hidden></p>
-        <div class="home-secondary"><button id="homeNew" hidden>重新開始</button><button id="homeHelp">玩法說明</button></div>
-      </div>
+  <section id="home" aria-label="冒險營地">
+    <header class="camp-head">
+      <div class="camp-brand"><canvas data-art="compass" aria-hidden="true"></canvas><b>裂印</b></div>
+      <div class="camp-resources"><span title="成長訓練與地下城獎勵"><canvas data-art="star" aria-hidden="true"></canvas>星砂 <b id="campStars">8</b></span><button id="homeHelp" aria-label="玩法說明">?</button></div>
+    </header>
+    <div class="camp-main" id="campMain">
+      <section id="adventurePage" class="expedition" aria-labelledby="homeTitle">
+        <div class="world-window"><canvas id="worldView" data-art="scene" aria-hidden="true"></canvas>
+          <div class="map-title"><p id="regionLabel"></p><h1 id="homeTitle">苔門地窟</h1></div>
+        </div>
+        <div class="travel-foot">
+          <div class="travel-record"><div><b>封印之路</b><span id="bestRecord"></span></div><button id="campRoute" aria-label="查看十二場遭遇路線"></button></div>
+          <div class="depart"><div class="depart-note"><b id="nextEncounter"></b><small id="homeCheckpoint"></small></div><button id="homePlay" class="primary">開始冒險</button></div>
+          <button id="homeNew" hidden>重新開始</button>
+        </div>
+      </section>
+      <section id="campPage" hidden></section>
     </div>
+    <nav id="campNav" aria-label="營地導覽"></nav>
   </section>
   <header class="topbar">
-    <span class="brand">裂印</span>
+    <button id="campBack" aria-label="返回冒險營地">‹ 營地</button>
     <button id="route" aria-label="查看十二場遭遇路線"><span id="regionName"></span><b id="routeCount"></b></button>
     <button id="menu" aria-label="遊戲選單">⚙</button>
   </header>
@@ -36,11 +50,11 @@
   <section id="arena" aria-label="對戰場地">
     <div class="matchup">
       <div class="unit player">
-        <button id="hero" aria-label="點選冒險者開合符印冊"><span class="pawn knight" aria-hidden="true"><i class="body"></i><i class="helm"></i><i class="visor"></i><i class="shield"></i></span><strong>冒險者</strong></button>
+        <button id="hero" aria-label="點選冒險者開合符印冊"><span class="pawn knight" aria-hidden="true"><canvas data-art="hero"></canvas></span><strong>冒險者</strong></button>
         <div class="vitals"><small id="blockVal"></small><div class="health-track"><i id="healthFill"></i></div><b id="healthVal"></b></div>
       </div>
       <div class="unit foe">
-        <button id="intel" aria-label="查看敵情"><span class="pawn monster" aria-hidden="true"><i class="body"></i><i class="helm"></i><i class="visor"></i></span><strong id="enemyTitle"></strong></button>
+        <button id="intel" aria-label="查看敵情"><span class="pawn monster" aria-hidden="true"><canvas data-art="enemy"></canvas></span><strong id="enemyTitle"></strong></button>
         <div class="vitals"><small id="enemyCount"></small><div class="health-track"><i id="enemyFill"></i></div><b id="enemyHP"></b></div>
       </div>
     </div>

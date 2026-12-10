@@ -9,8 +9,8 @@ class Battle {
     }));
     this.skills=Battle.prepareSkills(run);
     this.stats=new Map(this.skills.map(s=>[s.uid,{id:s.id,name:Rift.defs[s.id].name,rank:s.rank,damage:0,guard:0,casts:0}]));
-    this.energy=run.energy??5;
-    this.record('戰鬥開始');this.resolve();
+    this.energy=run.energy??5;this.power=run.power||0;this.pet=run.pet||'moss';
+    this.record('戰鬥開始');if(run.guard)this.shield(run.guard,'防禦訓練');this.resolve();
   }
   static prepareSkills(run){
     const connections=Rift.links(run);
@@ -37,8 +37,9 @@ class Battle {
   }
   lightWard(){
     if(this.done||this.energy<1||this.block>=15)return false;
-    this.energy--;this.tally('苔燈靈','casts',1);
-    this.record('苔燈靈 · 護身');this.shield(4,'苔燈靈');return true;
+    const pet=Rift.pets[this.pet];
+    this.energy--;this.tally(pet.name,'casts',1);
+    this.record(pet.name+' · 護身');this.shield(pet.guard,pet.name);return true;
   }
   harm(e,n,label,source,kind=source?.id,origin='hero') {
     if(!e||e.hp<=0)return;
@@ -64,7 +65,7 @@ class Battle {
     if(guard)this.effect('guard','hero',{guard});
   }
   cast(s) {
-    const d=Rift.defs[s.id],val=d.values[s.rank],has=id=>s.gems.includes(id);
+    const d=Rift.defs[s.id],val=Rift.strength(s.id,s.rank,this.power),has=id=>s.gems.includes(id);
     const e=this.target(['bash','fist'].includes(s.id));
     if(!e)return;
     this.tally(s,'casts',1);
@@ -85,7 +86,7 @@ class Battle {
         }
         break;
       case 'lava':
-        this.harm(e,5,d.name,s);this.waves.push({at:this.tick+15,s,e});break;
+        this.harm(e,val,d.name,s);this.waves.push({at:this.tick+15,s,e});break;
       case 'fissure':
         this.harm(e,val,d.name,s);for(const j of this.neighbors(e))this.harm(j,s.rank===3?3:2,d.name,s);break;
       case 'bash':case 'fist':{

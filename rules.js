@@ -10,7 +10,7 @@ const Rift = (() => {
     [45,35,15,5],[42,35,17,6],[39,35,19,7],[36,35,21,8]
   ];
   const rollOdds=s=>oddsByRound[(s.region??0)*4+s.level];
-  const ink = {steel:'#c1c1be',fire:'#d0c9bd',ice:'#afbac0',earth:'#b4ac9e',gem:'#cac6bd',light:'#e1dbcf'};
+  const ink = {steel:'#97bfd2',fire:'#f6a469',ice:'#8ed6de',earth:'#bcbb77',gem:'#a7d799',light:'#f6d583'};
   function skill(name,mark,element,shape,first,cd,values,desc,tag='',ports=[],min=0) {
     return {name,mark,color:ink[element],shape,first,cd,values,desc,tag,ports,min,gem:false};
   }
@@ -37,6 +37,9 @@ const Rift = (() => {
     echo:gem('迴響','迴',['#'],'反擊',[0,0,3],0,'反擊改為對攻擊者和相鄰敵人各造成 2 傷害。'),
     turn:gem('倒戈','倒',['##'],'打斷',[0,0,0],2,'將一次被打斷的單體攻擊轉向鄰敵，每戰一次。')
   };
+  const pets={moss:{name:'苔燈靈',guard:4},cloud:{name:'雲羽靈',guard:5}};
+  const attacks=new Set(['slash','fire','frost','bash','fist','fissure','lava']);
+  const strength=(id,rank,power=0)=>defs[id].values[rank]+(attacks.has(id)?power:0);
   const recipes = [['fire','fissure','lava'],['fire','bash','fist'],['frost','shield','mirror']];
   const formulas = recipes.map(([a,b,id])=>({id,rank:4,inputs:[a,b],tier:1,legend:true}));
   for(const [id,skill] of Object.entries(defs)){
@@ -69,7 +72,7 @@ const Rift = (() => {
     ]}
   ];
   const region=s=>regions[s.region??0];
-  const encounter=s=>region(s).foes[s.level];
+  const encounter=s=>s.challenge?.encounter||region(s).foes[s.level];
   const key=(x,y)=>x+','+y;
   function geometry(id,rot=0) {
     const d=defs[id]; let w=d.shape[0].length,h=d.shape.length;
@@ -199,7 +202,8 @@ const Rift = (() => {
     s.hp=Math.max(0,hp);
     if(!won){s.phase='lost';return;}
     s.gold+=s.level===3?8:5;
-    s.hp=s.level===3?30:Math.min(30,s.hp+6);
+    const max=s.maxHP||30;
+    s.hp=s.level===3?max:Math.min(max,s.hp+6);
     if(s.level===3){s.phase='won';return;}
     s.level++; s.shop=page(s.level,s.region).map((next,n)=>s.shop[n]?.pinned?s.shop[n]:next);
     s.expansion=s.level<=2?2:0;s.phase=s.expansion?'expand':'shop';
@@ -213,5 +217,5 @@ const Rift = (() => {
     s.phase=s.expansion?'expand':'shop';
     return true;
   }
-  return {defs,dirs,ranks,prices,rollOdds,recipes,formulas,accepts,encounters,regions,region,encounter,delve,key,fresh,geometry,occupies,fits,locate,buy,roll,combinations,merge,shopPairs,buyMerged,links,expand,total};
+  return {defs,dirs,ranks,pets,strength,prices,rollOdds,recipes,formulas,accepts,encounters,regions,region,encounter,delve,key,fresh,geometry,occupies,fits,locate,buy,roll,combinations,merge,shopPairs,buyMerged,links,expand,total};
 })();

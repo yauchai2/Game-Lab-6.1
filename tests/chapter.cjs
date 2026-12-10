@@ -162,3 +162,26 @@ test('The opening guard and a fully defended strike never show phantom HP loss',
   b.attack(b.enemies[0],4,null,true);
   assert.equal(events.at(-1).absorbed,2);assert.equal(events.at(-1).damage,2);assert.equal(events.at(-1).kind,'heavy');
 });
+
+const J=vm.runInNewContext(source+'\n'+fs.readFileSync(path.join(__dirname,'..','journal.js'),'utf8')+'\n;Journal');
+test('Legacy progress, one-time milestones and permanent training survive a fresh expedition',()=>{
+  const s=R.fresh();s.region=1;s.level=1;
+  const j=J.restore(s);assert.equal(j.best,5);
+  assert.ok(J.claim(j,4));assert.ok(!J.claim(j,4));assert.ok(!J.claim(j,6));
+  for(const key of ['life','power','guard'])assert.ok(J.train(j,key));
+  J.equip(s,j);assert.equal(s.hp,35);s.hp=29;J.equip(s,j);assert.equal(s.hp,29);
+  const b=new Battle(s);assert.equal(b.block,2);while(b.tick<15)b.step();assert.equal(b.stats.get(1).damage,4);
+  s.phase='battle';R.total(s,true,34);assert.equal(s.hp,35);
+  const next=R.fresh();next.journal=j;const restored=J.restore(next);J.equip(next,restored);
+  assert.equal(restored.best,5);assert.equal(next.maxHP,35);
+});
+test('Dungeon rewards respect unlocks and floors, leave the main run intact, and unlock a working pet',()=>{
+  const s=R.fresh(),j=J.restore(s),snapshot=JSON.stringify(s);
+  assert.equal(J.challenge(s,j,J.sites[2]),null);
+  const copy=J.challenge(s,j,J.sites[1]);assert.equal(R.encounter(copy).name,'苔球精');
+  assert.equal(copy.hp,30);const b=until(copy);assert.ok(b.won);assert.ok(J.clear(j,copy.challenge));
+  assert.ok(!J.clear(j,copy.challenge));assert.equal(j.stars,12);
+  assert.equal(JSON.stringify(s),snapshot);j.pet='cloud';J.equip(s,j);
+  const next=J.challenge(s,j,J.sites[1]);assert.equal(next.challenge.floor,2);
+  const challenger=new Battle(next);challenger.lightWard();assert.equal(challenger.block,5);
+});

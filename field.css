@@ -1,0 +1,139 @@
+:root{--paper:#fff5dd;--parchment:#f4e7c9;--navy:#243e4b;--evergreen:#285e54;--moss:#78a26f;--ochre:#e8ad57;--rule:#cbbf9f;--faint-ink:#586b64;--ink:#fff4d8;--accent:#f3c569;--highlight:#ffe098}
+body,html,#stage{background:#243e4b}
+#home{position:absolute;inset:0;display:grid;grid-template-rows:auto minmax(0,1fr) auto;min-width:0;isolation:isolate;color:var(--navy);background:var(--paper);font-family:"Bricolage Grotesque","PingFang TC","Microsoft JhengHei",sans-serif}
+#home button{color:var(--navy);font-weight:650}
+#home button:focus-visible{outline:3px solid #ad662a;outline-offset:-3px}
+#home button:hover:not(:disabled){color:#1d524b}
+.camp-head{position:relative;z-index:1;display:flex;justify-content:space-between;align-items:center;min-height:68px;padding:8px max(5%,env(safe-area-inset-right)) 8px max(5%,env(safe-area-inset-left));border-bottom:1px solid #b8b69a;background:#fff5dd}
+.camp-brand,.camp-resources,.camp-resources>span{display:flex;align-items:center;gap:8px}
+.camp-brand canvas{width:44px;height:44px}.camp-brand b{font:900 31px/1 "Songti TC","Noto Serif TC",serif;letter-spacing:.12em}
+.camp-resources{gap:14px}.camp-resources>span{gap:5px;color:#56665f;font-size:14px;font-weight:700}.camp-resources b{font:800 19px var(--mono);color:var(--navy)}
+.camp-resources canvas{width:26px;height:26px}
+#homeHelp{width:35px;height:35px;padding:0;border-radius:50%;border:1px solid #a2aa94;background:#f8edd2;font:bold 19px Georgia,serif}
+.camp-main{min-height:0;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin}
+.expedition{min-height:100%;height:100%;display:flex;flex-direction:column}
+.world-window{position:relative;flex:1;min-height:220px;isolation:isolate;background:#a7d7dc;overflow:hidden}
+.world-window canvas{position:absolute;inset:0;width:100%;height:100%;z-index:-1}
+.map-title{position:absolute;left:7%;top:13%;color:#253f50}
+.map-title p{font-size:16px;letter-spacing:.13em;font-weight:750;margin-bottom:8px}
+#homeTitle{font:900 clamp(56px,6vw,90px)/1.15 "Songti TC","Noto Serif TC",serif;letter-spacing:.028em;text-shadow:0 2px #eff6df80}
+.map-title:after{content:'';display:block;margin-top:18px;width:66px;height:5px;background:linear-gradient(90deg,#37685f 0 67%,transparent 67% 76%,#c28a50 76% 100%);transform:skewX(-25deg)}
+.travel-foot{position:relative;display:grid;grid-template-columns:1.05fr 1fr;align-items:center;gap:7%;padding:22px 7% 25px;border-top:3px solid #ba9c6d;background:linear-gradient(105deg,#f3e4bf,#fff5dc 55%,#efe0be)}
+.travel-record>div,.depart{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.travel-record>div>b,.depart-note b{font:800 20px/1.3 "Songti TC",serif}
+.travel-record>div>span,.depart-note small{font-size:13px;color:#52675f}
+#campRoute{display:flex;width:100%;gap:10px;border:0;background:none;box-shadow:none;text-align:left;padding:7px 0 0}
+#campRoute>span{flex:1;min-width:0}#campRoute i{display:flex;gap:3px;margin-bottom:4px}#campRoute em{flex:1;height:5px;background:#d6c7a5;transform:skewX(-18deg)}#campRoute .done{background:#60936f}
+#campRoute small{font-size:12px;color:#6a7367}#campRoute .current small{color:#275c54;font-weight:800}
+.depart-note{display:grid;gap:3px}
+#home #homePlay,.dungeon-card button:not(:disabled){color:#fff7dd;background:#285f55;border:1px solid #1b514b;border-radius:8px;box-shadow:inset 0 1px #86aa85,0 3px 0 #254d47}
+#home #homePlay{min-width:178px;padding:14px 18px;font-size:20px;letter-spacing:.08em}
+#homePlay:after{content:'›';margin-left:16px;color:#f6d681}
+#home #homePlay:hover:not(:disabled),#home .dungeon-card button:hover:not(:disabled){background:#367261;color:#fff7db}
+#homeNew{justify-self:end;position:absolute;right:7%;bottom:1px;border:0;box-shadow:none;text-decoration:underline;background:none;font-size:11px;color:#56635b;padding:3px 1px}
+#campNav{display:flex;align-items:stretch;justify-content:center;background:#284950;border-top:3px solid #709383;padding:0 max(8px,env(safe-area-inset-right)) max(2px,env(safe-area-inset-bottom)) max(8px,env(safe-area-inset-left))}
+#campNav button{flex:1;max-width:155px;min-width:0;display:grid;place-items:center;align-content:center;gap:1px;padding:5px 3px;background:none;color:#e6eed6;border:0;border-radius:0;box-shadow:none;border-top:3px solid transparent;min-height:69px}
+#campNav button canvas{width:30px;height:30px}#campNav button span{font-size:13px;letter-spacing:.06em}
+#campNav button[aria-current=page]{background:#37635f;border-color:#f2ca76;color:#fff2c8}
+#campNav button:hover:not(:disabled){background:#335a59;color:white}
+#campPage{width:min(1180px,92%);margin:0 auto;padding:20px 0 23px}
+.page-title{display:flex;align-items:center;gap:10px;margin-bottom:15px}
+.page-title>canvas{width:38px;height:38px}.page-title h1{font:850 34px/1.2 "Songti TC",serif;letter-spacing:.04em}
+.page-title>button{margin-left:auto}.page-title button,.pack header>button,.kit-stage>button,.camp-spec+button{border:1px solid #9baf99;background:#fff4d6;box-shadow:none;font-size:13px;border-radius:6px}
+.kit-layout,.training-layout{display:grid;grid-template-columns:1fr 1fr;gap:17px}
+.kit-stage,.pack,.milestones,.training-cards{background:#f6ebd2;border:1px solid #bdb496;border-radius:12px;overflow:hidden}
+.kit-stage{padding:16px;background:radial-gradient(ellipse at 52% 28%,#e9f2df 0 22%,transparent 62%),linear-gradient(#a4d3d8 0%,#dfebcf 58%,#bfd0a0 72%,#f3e5c3);text-align:center}
+.kit-slots{display:grid;grid-template-columns:85px minmax(0,1fr) 85px;align-items:center;gap:10px;min-height:300px}
+.slot-stack{display:grid;gap:7px}.hero-stand{display:grid;justify-items:center;align-content:center;align-self:stretch}.hero-stand canvas{width:100%;height:215px}.hero-stand b{font:800 17px "Songti TC",serif}
+#home .field-slot{display:grid;place-items:center;align-content:center;gap:2px;min-width:0;min-height:69px;border:1px solid #a6aa8b;border-radius:6px;background:#fffae6ed;padding:5px 2px;box-shadow:inset 0 -3px #ddcda754}
+.field-slot .tile-shape{--sq:10px;min-height:10px}.field-slot b{font-size:13px}.field-slot small{color:#676d60;font-size:10px}
+#home .vacant{color:#738e7c;background:#e7edce88;border-style:dashed;font:20px Georgia,serif;box-shadow:none}
+.field-stats{display:flex;align-items:stretch;border-block:1px solid #a6b39a;background:#fff3d8c9;padding:7px 2px;margin-top:10px}
+.field-stats span{display:flex;align-items:center;justify-content:center;gap:5px;flex:1}.field-stats span+span{border-left:1px solid #bcbea4}.field-stats canvas{width:23px;height:23px}.field-stats small{font-size:12px}.field-stats b{font:800 15px var(--mono)}
+.pack{padding:14px;background-color:#f8efd9;background-image:linear-gradient(#dfd3b957 1px,transparent 1px),linear-gradient(90deg,#dfd3b957 1px,transparent 1px);background-size:22px 22px}
+.pack header,.milestones header{display:flex;justify-content:space-between;align-items:center;gap:8px}.satchel-tabs{display:flex;padding:3px;background:#e2d7ba;border-radius:6px}
+.satchel-tabs button{padding:5px 12px;border:0;background:none;box-shadow:none;font-size:13px}.satchel-tabs button[aria-pressed=true]{background:#fff8df;border-radius:4px}
+.pocket-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;margin-top:13px}
+.pet-list{display:grid;gap:8px;margin-top:12px}.pet-card{display:flex;align-items:center;gap:12px;text-align:left;background:#fff7dc;border:1px solid #beb99a;border-radius:8px}
+#home .pet-card:disabled{opacity:.82}.pet-card canvas{width:48px;height:52px}.pet-card span{display:grid;gap:2px}.pet-card small,.pet-card em{font-size:12px;color:var(--faint-ink);font-style:normal}
+.training-layout{grid-template-columns:1.1fr 1fr;align-items:start}.milestones,.training-cards{padding:18px}
+#campPage h2{font:800 22px/1.3 "Songti TC",serif}
+.milestones{background:linear-gradient(150deg,#e0ead4,#f6ecd1 66%)}.milestones header span{font:12px var(--mono)}
+.milestones ol{list-style:none;position:relative;padding:0;margin:14px 0 0}
+.milestones li{display:grid;grid-template-columns:1fr 34px 1fr;align-items:center;min-height:49px;position:relative}
+.milestones li:before{content:'';position:absolute;left:50%;width:4px;inset-block:0;background:#a3b8a3;transform:translateX(-50%)}
+.milestones li:first-child:before{top:50%}.milestones li:last-child:before{bottom:50%}
+.milestones li>small{text-align:right;padding-right:8px;font-weight:bold}.milestones li>i{position:relative;z-index:1;justify-self:center;color:#719681;background:#e2e9d4;font-style:normal}.milestones .available i{color:#b97832}
+.milestones li button{display:grid;text-align:left;justify-self:start;background:#fff5d8;border:1px solid #acae91;border-radius:7px;font-size:13px;min-width:110px;line-height:1.25;margin:2px 0}.milestones li button span{font-size:11px}.milestones li button:disabled{opacity:.70}.milestones .available button{background:#f9d78d}
+.training-cards p,.dungeon-copy p{margin:7px 0;color:var(--faint-ink);font-size:14px}
+.upgrade-row{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;margin-top:16px}
+.upgrade{display:grid;justify-items:center;gap:4px;background:#fff4d6;border:1px solid #ada27e;border-radius:8px;padding:9px 2px;box-shadow:0 2px #bba780}
+.upgrade canvas{width:40px;height:40px}.upgrade small,.upgrade span{font-size:12px}.upgrade span{color:#735025;border-top:1px solid #d6c9aa;padding-top:3px}.upgrade b{font-size:16px}
+.dungeon-list{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.dungeon-card{display:grid;grid-template-columns:1.05fr 1fr;min-height:166px;border:1px solid #9da990;border-radius:12px;background:#f4ecd3;isolation:isolate;overflow:hidden}
+.dungeon-card canvas{width:100%;height:100%;min-height:0;grid-column:2;grid-row:1;mask-image:linear-gradient(90deg,transparent,#000 18%)}
+.dungeon-copy{align-self:center;grid-column:1;grid-row:1;padding:13px 0 13px 16px}.dungeon-copy small{font:11px var(--mono);color:#597263}.dungeon-copy h2{margin-top:5px}
+.dungeon-copy button{min-height:34px;background:#dfdfc9;border:1px solid #a8ac94;font-size:13px;padding:4px 10px;border-radius:5px}.sealed canvas{filter:saturate(.45);opacity:.7}
+.camp-spec{display:flex;align-items:center;gap:12px;margin-top:12px}
+@media(max-width:700px),(max-width:1100px) and (orientation:portrait){
+  .camp-head{min-height:53px;padding: max(5px,env(safe-area-inset-top)) 4% 5px}.camp-brand canvas{width:35px;height:35px}.camp-brand b{font-size:26px}
+  .camp-resources{gap:10px}.camp-resources>span{font-size:12px}.camp-resources b{font-size:15px}
+  .map-title{left:7%;top:7%}.map-title p{font-size:12px;margin-bottom:4px}#homeTitle{font-size:clamp(36px,10.5vw,63px)}.map-title:after{margin-top:9px;width:42px;height:3px}
+  .travel-foot{grid-template-columns:1fr;gap:12px;padding:12px 6% 15px}.travel-foot:has(#homeNew:not([hidden])){padding-bottom:24px}.travel-record>div>b,.depart-note b{font-size:16px}.travel-record>div>span,.depart-note small{font-size:11px}
+  #campRoute{padding-top:5px}#campRoute small{font-size:10px}#home #homePlay{font-size:16px;padding:9px 13px;min-width:145px;min-height:42px}
+  #campNav button{min-height:58px}#campNav button canvas{width:26px;height:26px}#campNav button span{font-size:12px}
+  #campPage{width:92%;padding:12px 0 18px}.page-title{gap:7px;margin-bottom:10px}.page-title h1{font-size:26px}.page-title>canvas{width:30px;height:30px}
+  .kit-layout,.training-layout,.dungeon-list{grid-template-columns:1fr;gap:9px}.kit-stage,.pack,.milestones,.training-cards{padding:10px}
+  .kit-slots{min-height:0;grid-template-columns:64px minmax(0,1fr) 64px;gap:5px}.slot-stack{gap:4px}#home .field-slot{min-height:53px}.hero-stand canvas{height:150px}
+  .field-stats{margin-top:6px;padding:4px}.field-stats canvas{width:20px;height:20px}
+  .pocket-grid{margin-top:8px;gap:4px}.field-slot small{font-size:9px}
+  #campPage h2{font-size:18px}.training-layout{display:flex;flex-direction:column}.training-layout>section{width:100%}
+  .milestones ol{max-height:clamp(135px,28dvh,270px);overflow:auto;overscroll-behavior:contain;margin-top:8px}
+  .milestones li{min-height:41px}.upgrade-row{margin-top:8px}.upgrade{gap:2px}.upgrade canvas{width:29px;height:29px}
+  .dungeon-card{min-height:124px}.dungeon-copy{padding:9px 0 9px 12px}.dungeon-copy small,.dungeon-copy p{font-size:11px}
+}
+@media(max-height:490px) and (orientation:landscape){
+  .camp-head{min-height:40px;padding-block:2px}.camp-brand canvas{width:30px;height:30px}.camp-brand b{font-size:23px}
+  #campNav button{min-height:40px;display:flex;gap:6px}#campNav button canvas{width:23px;height:23px}
+  .world-window{min-height:145px}.travel-foot{padding:8px 5% 13px;grid-template-columns:1fr 1fr}.map-title{top:9%}#homeTitle{font-size:36px}
+  .map-title p{font-size:11px}#home #homePlay{font-size:14px;padding:6px 10px;min-height:36px;min-width:118px}
+  .camp-main{overflow:auto}.camp-main .expedition{min-height:245px}
+}
+
+/* The camp and the battle table share sky, moss, sand and indigo. */
+#app{--land:#82b9a9;--floor:#cfb27f;background:linear-gradient(155deg,#d0e7d9,#f5e8c7 59%,#e8d5ad)}
+#app[data-region="1"]{--land:#83aaa4;--floor:#cba67e}#app[data-region="2"]{--land:#a6b997;--floor:#dbc995}
+#arena{overflow:hidden;border-radius:10px;background:radial-gradient(ellipse at 72% 18%,#fbf1c4 0 4%,transparent 4.4%),linear-gradient(#8fcbe4,#c2e3d8 55%,#b9cb94 56%,#91b27b);border:1px solid #91ac9c}
+#arena:before{inset:12% 0 15%;opacity:.92;background:var(--land)}
+#arena:after{background:var(--floor);box-shadow:inset 0 -10px #ae956e}
+.topbar{color:var(--navy)}#campBack{position:absolute;left:0;background:#f9efd4;border:1px solid #b1b89c;color:var(--evergreen);font-weight:bold;border-radius:6px}
+#regionName{text-shadow:none;color:var(--navy)}#regionName:before{color:var(--evergreen)}#routeCount{background:#34645b;color:#fff4ce}
+#menu{background:#f9efd4;color:var(--navy);border:1px solid #a6b09c;border-radius:7px}
+#phaseLabel,#lastEvent,.unit strong,.vitals small,.vitals b{color:#253f49;text-shadow:0 1px #fff2d3aa}
+#lastEvent{background:#fff1cfcc;padding:1px 6px;border-radius:4px;max-width:95%;overflow:hidden;text-overflow:ellipsis}
+.health-track{background:#846952;border-color:#715e4a;outline-color:#b3a47c}.health-track i{background:#69946d}.foe .health-track i{background:#c67957}
+.book,#enemyDeck{border-color:#849982;background:linear-gradient(155deg,#567c70,#355c5b);box-shadow:inset 0 0 0 2px #71917b,0 2px #8e9a7e}
+.board-wrap,.reserve-row,.intent-mat,#enemyInfo{background:#294b54;border-color:#93a38a}
+.cell.locked{background:#26454c;border-color:#31505a}.cell.empty{background:#48675f;border-color:#8e9b7e}
+.cell.good,.cell.placement,.cell.grow{background:#648862;border-color:#d5dba4}
+.tile-shape.gem-shape>span{background:linear-gradient(45deg,#578b84 49%,#a1d5af 50%);border-color:#476f6c}
+.bag-tabs button,.bag-tabs summary,#stow{background:#38615e;color:#fff1cc;border-color:#90a38c}.bag-tabs #stow{background:#497763}
+#lower{color:var(--navy)}.card h3{background:#f6e8c6ed;color:#273f4a;text-shadow:none}.card:before,.sold:before{background:linear-gradient(#d5aa72,#b18b61 54%,#927453 55%);border-color:#ac956f}
+.stock-rank,.offer-timing,.card[data-rank] .stock-rank,.sold,#odds,#odds span:nth-child(n){color:#354e4b}
+.buy-price{background:#355d59;color:#fff0cc;border-color:#57776a}.wallet i,.buy-price:before,#refresh b:before{background:#e5b354;border-color:#b78444;box-shadow:inset 1px 0 #ffe5a3}
+.battle-controls .primary,.forge-actions .primary,#reportFoot .primary{background:#2d695d;border-color:#9cb383;color:#fff3d3;box-shadow:inset 0 1px #8fae87,0 2px #28594f}
+#clockTag{color:#39504f}.fx-bolt-fire{background:linear-gradient(90deg,transparent,#eda44e 55%,#fff0a1)}.fx-spark,.fx-burst{color:#ffda77}.fx-wave,.fx-crack{color:#fee2a2}.fx-bolt-frost,.fx-bolt-mirror{background:linear-gradient(90deg,transparent,#9edcde,#efffff)}
+#home .dungeon-card button:not(:disabled){color:#fff4d5}
+#refresh,.battle-controls button:not(.primary),#ward,.bag-tabs button,.bag-tabs summary{color:#fff3d2}
+.pawn canvas{width:100%;height:100%;display:block}.pawn:has(canvas){filter:none}
+@media(min-height:650px) and (orientation:portrait){
+  #campPage:has(.kit-layout),#campPage:has(.training-layout){min-height:100%;display:flex;flex-direction:column}
+  .kit-layout,.training-layout{flex:1}
+  .kit-layout{grid-template-rows:auto minmax(120px,1fr)}
+  .kit-slots{min-height:clamp(165px,28dvh,265px)}.hero-stand canvas{height:clamp(145px,24dvh,225px)}
+  .training-layout .milestones{display:flex;flex:1;flex-direction:column}
+  .training-layout .milestones ol{max-height:none;flex:1;display:flex;flex-direction:column;justify-content:space-evenly}
+  .training-layout .milestones li{flex:1}
+}
+
+.on-home #status{bottom:calc(70px + env(safe-area-inset-bottom));color:#fff6d9;background:#294e4e}
