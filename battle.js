@@ -5,7 +5,7 @@ class Battle {
     this.tick=0;this.hp=run.hp;this.block=0;this.dodge=null;this.mirrors=[];this.waves=[];this.traps=[];
     this.maxHP=run.maxHP||30;this.wards=[];this.wardTicks=[];
     this.defense={absorbed:0,lost:0,healed:0};
-    this.log=[];this.done=false;this.won=false;
+    this.log=[];this.done=false;this.won=false;this.firstHeavyEvent=null;
     const encounter=Rift.encounter(run);
     this.duration=encounter.duration??Infinity;
     this.enemies=encounter.units.map(([name,pos,hp,first,cd,hit,start,wind,period,heavy])=>({
@@ -66,6 +66,7 @@ class Battle {
     if(redirect&&!s.spent&&neighbor) {
       e.redirect=neighbor;e.redirectSkill=s;s.spent=true;this.record('倒戈 · '+e.name+' 轉向 '+neighbor.name);
     }else{
+      this.firstHeavyEvent??={tick:this.tick,name:e.name,interrupt:Rift.defs[s.id].name};
       e.charge=null;e.cool=e.period*10;this.tally(s,'interrupts',1);this.record('打斷 · '+e.name);this.effect('interrupt',e.pos);
     }
     return true;
@@ -146,7 +147,10 @@ class Battle {
       this.harm(e,trap.n,'伏擊',trap.s,'trap','ground');if(trap.s.id==='frost')this.freeze(e);
     }
     if(e.hp<=0)return;
-    if(redirect){this.harm(redirect,n,'倒戈',e.redirectSkill,'redirect',e.pos);return;}
+    if(redirect){
+      if(heavy)this.firstHeavyEvent??={tick:this.tick,name:e.name,redirect:redirect.name};
+      this.harm(redirect,n,'倒戈',e.redirectSkill,'redirect',e.pos);return;
+    }
     const dodge=this.dodge;
     const damage=Math.max(0,n-(dodge?.value||0));
     if(dodge){
@@ -159,6 +163,7 @@ class Battle {
     this.block-=absorbed;this.hp-=lost;
     this.defense.absorbed+=absorbed;this.defense.lost+=lost;
     const evaded=n-damage,broken=absorbed>0&&this.block===0;
+    if(heavy)this.firstHeavyEvent??={tick:this.tick,name:e.name,lost,absorbed,evaded};
     const result=[evaded&&(dodge.leaveStep?'留步 ':'側閃 ')+evaded,absorbed&&'護盾吸收 '+absorbed,broken&&'破盾',lost&&'生命 −'+lost].filter(Boolean);
     this.record(e.name+' → '+result.join(' · '));
     this.effect(heavy?'heavy':'enemy','hero',{origin:e.pos,damage:lost,absorbed,evaded,broken});

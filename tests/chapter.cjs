@@ -4,8 +4,8 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
-const source = ['rules.js','battle.js','opening.js'].map(name=>fs.readFileSync(path.join(__dirname,'..',name),'utf8')).join('\n');
-const {Rift:R,Battle,Opening}=vm.runInNewContext(source+'\n;({Rift,Battle,Opening})');
+const source = ['rules.js','battle.js','opening.js','forge-study.js'].map(name=>fs.readFileSync(path.join(__dirname,'..',name),'utf8')).join('\n');
+const {Rift:R,Battle,Opening,ForgeStudy}=vm.runInNewContext(source+'\n;({Rift,Battle,Opening,ForgeStudy})');
 const J=vm.runInNewContext(source+'\n'+fs.readFileSync(path.join(__dirname,'..','journal.js'),'utf8')+'\n;Journal');
 const item=(uid,id,x,y,rot=0,rank=R.defs[id].min)=>({uid,id,x,y,rot,rank,locked:false,resale:0});
 function preset(level, items) {
@@ -18,6 +18,53 @@ function until(s,time=700){
   while(b.tick<time&&!b.done)b.step();
   return b;
 }
+test('Shop and owned fusion previews agree with committed positions and actual casts',()=>{
+  const s=R.gateStart(),original=JSON.stringify(s),pair=ForgeStudy.firePair(s);
+  const {keep,merge,price}=ForgeStudy.compare(s,pair);
+  assert.equal(JSON.stringify(s),original);assert.equal(price,2);
+  assert.deepEqual([keep.cells,keep.used,keep.casts,keep.duration],[4,5,3,50]);
+  assert.deepEqual([merge.cells,merge.used,merge.casts,merge.duration],[2,3,2,60]);
+  const incoming=R.buy(s,pair.slot);assert.equal(s.gold,12);assert.deepEqual(s.items,keep.state.items);
+  const owned=ForgeStudy.firePair(s);assert.equal(owned.b.uid,incoming.uid);
+  const again=ForgeStudy.compare(s,owned);assert.equal(again.price,0);assert.equal(again.merge.casts,merge.casts);
+  const out=R.merge(s,owned.a.uid,owned.b.uid),actual=until(s);
+  assert.deepEqual(s.items,merge.state.items);assert.equal(actual.stats.get(out.uid).casts,merge.casts);
+  assert.equal(s.gold,12);assert.equal(ForgeStudy.firePair(s),null);
+});
+test('Preview handles reserve pieces, rotated sockets and a full destination',()=>{
+  const s=R.gateStart();Opening.change(s);
+  const p=R.buy(s,0,{x:null,y:null,rot:0}),owned=ForgeStudy.firePair(s);
+  let result=ForgeStudy.compare(s,owned);
+  assert.equal(result.keep.cells,2);assert.equal(result.keep.gems[0].id,'fork');
+  const fire=owned.a;Object.assign(fire,{x:1,y:1,rot:2});Object.assign(s.items[0],{x:2,y:0});
+  Object.assign(s.items.find(i=>i.id==='fork'),{x:0,y:1,rot:2});
+  result=ForgeStudy.compare(s,owned);assert.equal(result.keep.gems.length,1);assert.equal(result.merge.gems.length,0);
+  assert.equal(p.x,null);p.locked=true;assert.equal(R.combinations(s).length,0);
+  const full=R.gateStart();full.items.push(item(10,'shield',1,1),item(11,'focus',2,0));
+  for(let n=0;n<9;n++)full.items.push(item(12+n,'fork',null,null));
+  full.nextId=25;
+  const blocked=ForgeStudy.compare(full,ForgeStudy.firePair(full));
+  assert.equal(blocked.keep,null);assert.equal(blocked.merge.cells,2);
+});
+test('A formal boss retry restores pre-shopping resources repeatedly and victory settles once',()=>{
+  const s=R.gateStart();R.buy(s,0);s.phase='battle';
+  const third=until(s);R.total(s,true,third.hp);
+  assert.deepEqual(Array.from(s.shop,o=>o.id),['interrupt','dodge','relay','fork']);
+  const entry=JSON.stringify(s.bossEntry);
+  for(let attempt=0;attempt<2;attempt++){
+    assert.ok(R.buy(s,1));s.items.forEach(i=>i.x=i.y=null);
+    R.rememberBossShop(s);assert.equal(JSON.stringify(s.bossEntry),entry);
+    s.phase='battle';const failed=until(s);assert.ok(!failed.won);
+    assert.match(ForgeStudy.keyEvent(failed),/5.0 秒.*重擊/);
+    assert.ok(R.retryBoss(s));assert.equal(s.gold,17);assert.equal(s.hp,24);
+    assert.equal(s.energy,5);assert.equal(s.shop[1].price,2);assert.equal(s.nextId,5);
+    assert.equal(s.items.length,4);assert.equal(JSON.stringify(s.bossEntry),entry);
+    assert.equal(R.retryBoss(s),false);
+  }
+  const win=until(s);assert.ok(win.won);s.phase='battle';R.total(s,true,win.hp);
+  assert.equal(s.bossEntry,undefined);assert.equal(s.gold,25);assert.equal(s.hp,30);
+  R.total(s,true,win.hp);assert.equal(s.gold,25);assert.equal(R.retryBoss(s),false);
+});
 test('The six-cell opening previews actual projectile targets, including socket direction',()=>{
   const s=R.guidedStart(),preview=()=>Opening.preview(s,Opening.layout(s));
   assert.equal(s.open.length,6);assert.equal(s.gold,4);assert.equal(s.shop.length,0);

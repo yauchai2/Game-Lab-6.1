@@ -151,6 +151,24 @@ const Rift = (() => {
     s.nextId=4;
     return s;
   }
+  const gateRound=s=>s.guided&&s.region===0&&s.level>=2&&!s.challenge;
+  function guidedShop(level){
+    const stock=level===2?['fire','shield','fissure','focus']:['interrupt','dodge','relay','fork'];
+    return stock.map(id=>offer(id,defs[id].min));
+  }
+  function gateStart(){
+    return {...guidedStart(),level:2,gold:14,shop:guidedShop(2)};
+  }
+  function rememberBossShop(s){
+    if((s.region??0)!==0||s.level!==3||s.phase!=='shop'||s.challenge||s.rangerTrial||s.watchTrial||s.bossEntry)return;
+    const {hp,maxHP,gold,energy,items,shop,nextId,open}=s;
+    s.bossEntry=JSON.parse(JSON.stringify({hp,maxHP,gold,energy,items,shop,nextId,open}));
+  }
+  function retryBoss(s){
+    if(s.phase!=='battle'||(s.region??0)!==0||s.level!==3||s.challenge||!s.bossEntry)return false;
+    Object.assign(s,JSON.parse(JSON.stringify(s.bossEntry)),{phase:'shop',maxHP:s.bossEntry.maxHP??30});
+    return true;
+  }
   function occupies(i,x,y) {
     return i.x!=null&&geometry(i.id,i.rot).cells.some(([a,b])=>i.x+a===x&&i.y+b===y);
   }
@@ -263,17 +281,17 @@ const Rift = (() => {
   function total(s,won,hp) {
     if(s.phase!=='battle')return;
     s.hp=Math.max(0,hp);
-    if(!won){s.phase='lost';return;}
+    if(!won){s.phase='lost';delete s.bossEntry;return;}
     s.gold+=s.level===3?8:5;
     const max=s.maxHP||30;
     s.hp=s.level===3?max:Math.min(max,s.hp+6);
-    if(s.level===3){s.phase='won';return;}
+    if(s.level===3){s.phase='won';delete s.bossEntry;return;}
     delete s.route;
     s.level++;
-    const stock=opening(s)?[]:s.guided&&s.region===0&&s.level===2?
-      ['fire','shield','fissure','focus'].map(id=>offer(id,defs[id].min)):page(s.level,s.region);
+    const stock=opening(s)?[]:gateRound(s)?guidedShop(s.level):page(s.level,s.region);
     s.shop=stock.map((next,n)=>s.shop[n]?.pinned?s.shop[n]:next);
     s.phase='shop';
+    rememberBossShop(s);
   }
   function delve(s){
     const next=(s.region??0)+1;
@@ -283,5 +301,5 @@ const Rift = (() => {
     s.phase='shop';
     return true;
   }
-  return {defs,dirs,ranks,pets,strength,shieldLimit,openingShield,wardCast,relayDelay,prices,rollOdds,recipes,formulas,accepts,encounters,regions,region,encounter,routes,currentRoute,selectRoute,clockPassCell,delve,key,fresh,guidedStart,opening,geometry,occupies,canLeaveStep,fits,locate,buy,roll,combinations,fusionPosition,merge,shopPairs,buyMerged,links,adjacent,reserveLimit,reserveCount,starterCells,total};
+  return {defs,dirs,ranks,pets,strength,shieldLimit,openingShield,wardCast,relayDelay,prices,rollOdds,recipes,formulas,accepts,encounters,regions,region,encounter,routes,currentRoute,selectRoute,clockPassCell,delve,key,fresh,guidedStart,gateStart,opening,gateRound,rememberBossShop,retryBoss,geometry,occupies,canLeaveStep,fits,locate,buy,roll,combinations,fusionPosition,merge,shopPairs,buyMerged,links,adjacent,reserveLimit,reserveCount,starterCells,total};
 })();

@@ -5,8 +5,10 @@ const {defs,ranks,geometry,encounters}=Rift;
 const trialEntry=new URLSearchParams(location.search).get('trial');
 const sidePathDemo=trialEntry==='side-path';
 const openingDemo=trialEntry==='opening';
-const saveKey='rift-seal.chapter-one.v1'+(sidePathDemo?'.side-path':openingDemo?'.opening':'');
+const gateDemo=trialEntry==='gate';
+const saveKey='rift-seal.chapter-one.v1'+(sidePathDemo?'.side-path':openingDemo?'.opening':gateDemo?'.gate':'');
 function freshRun(){
+  if(gateDemo)return Rift.gateStart();
   if(!sidePathDemo)return Rift.guidedStart();
   const s=Rift.fresh(1,2);
   Object.assign(s.items[0],{x:0,y:1});
@@ -31,6 +33,7 @@ let hasRun=!!checkpoint&&checkpoint.started!==false, onHome=true;
 let run=checkpoint||freshRun(), battle=null, sel=null, paused=false, practice=false, speed=1, dragging=false, grab=[0,0], modal='', accum=0;
 const journal=Journal.restore(run);
 run.journal=journal;Journal.applyBoard(run,journal);
+Rift.rememberBossShop(run);
 let suspended=null;
 const watchTrial=new WatchTrial();
 const rangerTrial=new RangerTrial();
@@ -117,6 +120,7 @@ function showDialog(title,html,type='info'){
   $('overlay').querySelector('.dialog').scrollTop=0;$('close').focus({preventScroll:true});
 }
 function dismiss(){
+  clearStudyFootprint();
   const origin=dialogOrigin;dialogOrigin=null;modal='';$('home').inert=false;$('overlay').hidden=true;accum=0;refreshThreads();
   if(origin?.isConnected&&origin!==document.body&&origin.getClientRects().length)origin.focus({preventScroll:true});
   else if(onHome)$('campNav').querySelector('[aria-current=page]')?.focus({preventScroll:true});
@@ -232,7 +236,13 @@ function report(){
   if(run.watchTrial)$('reportRound').textContent='第 '+roundNumber()+' 戰 · 候勢'+(battle.skills.find(s=>s.id==='bash').gems.includes('watch')?'已接上':'已拆下')+' · 餘 '+battle.hp+' 生命';
   $('reportRoute').hidden=!!suspended;
   $('reportTitle').textContent=run.watchTrial||run.rangerTrial||practice?'試演完成':battle.won?'封印奪回':'挑戰失利';
-  $('openingReport').hidden=!Rift.opening(run);
+  $('openingReport').hidden=!Rift.opening(run)&&!Rift.gateRound(run);
+  $('endBossRun').hidden=!canRetryBoss();
+  if(Rift.gateRound(run)){
+    $('keyEvent').textContent=ForgeStudy.keyEvent(battle);
+    $('openingLife').textContent='戰前 '+run.hp+' → 戰後 '+battle.hp+(practice?'　·　試演不結算':canRetryBoss()?'　·　可回到首領商店重新購物。':'');
+    $('compareFork').hidden=true;$('comparison').textContent='';
+  }
   if(Rift.opening(run)){
     const layout=Opening.layout(run);
     $('keyEvent').textContent=Opening.keyEvent(run,battle);
@@ -275,6 +285,7 @@ function wardAction(){
   }else showDialog(pet.name+' · 護身','<p>戰鬥中每次消耗 1 點靈火，立即獲得 '+pet.guard+' 護盾。每區共用 5 點靈火，進入下一區時補滿。</p>');
 }
 function offerFusion(c){
+  if(Rift.gateRound(run))return showStudy(c);
   const o=run.shop[c.slot],d=defs[c.id];
   showDialog('購買並合成','<div class="folio-detail"><header>'+mini(c.id)+'<div><small>'+ranks[c.rank]+'</small><h3>'+d.name+'</h3></div></header><p>'+defs[c.a.id].name+' ＋ '+defs[o.id].name+'　→　'+d.name+'</p><p>'+d.desc+'</p><button id="fusePurchase" class="primary">支付 '+o.price+' 金合成</button></div>','forge');
   $('fusePurchase').disabled=run.gold<o.price;
@@ -283,6 +294,55 @@ function offerFusion(c){
     if(!out){dismiss();info('請先騰出成品格位。');return;}
     dismiss();pick('item',out.uid);setBook(true);commit('已購入材料並合成'+d.name+'。');
   };
+}
+function showStudy(pair){
+  if(!inShop()||!pair)return;
+  const shop=pair.slot!=null,result=ForgeStudy.compare(run,pair),name=defs[pair.id].name;
+  const cost=shop?'支付 '+result.price+' 金，':'';
+  showDialog(pair.id==='fire'&&pair.rank===1?'雙火矢或高級火矢':'合成試配 · '+name,
+    ForgeStudy.markup(run,result)+'<button id="studyFootprint">在技能盤查看落點</button><div class="study-actions"></div>','study');
+  $('studyFootprint').disabled=!result.keep&&!result.merge;
+  $('studyFootprint').onclick=()=>studyFootprint(pair,result);
+  const actions=$('dialogBody').querySelector('.study-actions');
+  const keep=button(cost+'保留兩枚',()=>{
+    if(modal!=='study')return;
+    dismiss();sel=null;inspectOpen=false;
+    if(shop)purchase(pair.slot);else render();
+  },!result.keep||run.gold<result.price);
+  keep.id='keepPieces';
+  const merge=button(cost+'合成'+ranks[pair.rank]+name,()=>{
+    if(modal!=='study')return;
+    if(!shop){mergePair(pair.a.uid,pair.b.uid);return;}
+    const out=Rift.buyMerged(run,pair.slot,pair.a.uid);
+    if(!out){info('材料、金幣或空間不足。');return;}
+    dismiss();pick('item',out.uid);setBook(true);commit('已合成'+ranks[out.rank]+name+'。');
+  },!result.merge||run.gold<result.price);
+  merge.id='confirmStudy';actions.append(keep,merge);
+}
+function clearStudyFootprint(){
+  for(const cell of $('board').querySelectorAll('[data-study]'))delete cell.dataset.study;
+}
+function studyFootprint(pair,result){
+  if(onHome)enterGame();
+  setBook(true);
+  showDialog('預覽落點','<div class="placement-tabs"></div><p id="placementSummary" aria-live="polite"></p><button id="backToStudy">返回比較</button>','placement');
+  const tabs=$('dialogBody').querySelector('.placement-tabs');
+  function paint(mode){
+    const view=result[mode];
+    clearStudyFootprint();
+    for(const cell of $('board').querySelectorAll('[data-cell]')){
+      const [x,y]=cell.dataset.cell.split(',').map(Number);
+      if(view.pieces.some(i=>Rift.occupies(i,x,y)))cell.dataset.study='落點';
+      else if([pair.a,pair.b].some(i=>Rift.occupies(i,x,y)))cell.dataset.study='騰空';
+    }
+    for(const tab of tabs.children)tab.setAttribute('aria-pressed',String(tab.dataset.mode===mode));
+    $('placementSummary').textContent='佔 '+view.cells+' 格 · 施放 '+view.casts+' 次'+(view.pieces.some(i=>i.x==null)?' · 有符印在備用欄':'');
+  }
+  for(const [mode,label] of [['keep','保留兩枚'],['merge','合成一枚']]){
+    const tab=button(label,()=>paint(mode),!result[mode]);tab.dataset.mode=mode;tabs.append(tab);
+  }
+  paint(result.merge?'merge':'keep');
+  $('backToStudy').onclick=()=>{clearStudyFootprint();showStudy(pair);};
 }
 function openIntel(){
   const enc=Rift.encounter(run);
@@ -302,6 +362,7 @@ function materialPlace(i){
   return i.x==null?'備用 #'+i.uid:String.fromCharCode(65+i.x)+(i.y+1);
 }
 function recipeBook(skill='',pair=null,formula=null){
+  if(pair&&inShop()&&Rift.gateRound(run))return showStudy(pair);
   if(pair?.slot!=null){offerFusion(pair);return;}
   const pairs=Rift.combinations(run);
   const entries=Rift.formulas.map(f=>{
@@ -340,12 +401,16 @@ function recipeBook(skill='',pair=null,formula=null){
       controls=choices.map(c=>{
         const room=available.includes(c);
         const label=(pair||choices.length>1)?ranks[c.a.rank]+' '+materialPlace(c.a)+' ＋ '+ranks[c.b.rank]+' '+materialPlace(c.b)+'　':'';
-        return '<button class="primary" data-merge="'+c.a.uid+','+c.b.uid+'" '+(room?'':'disabled')+'>'+label+(room?'確認合成':'成品空間不足')+'</button>';
+        return '<button class="primary" data-merge="'+c.a.uid+','+c.b.uid+'" '+(room?'':'disabled')+'>'+label+(room?(Rift.gateRound(run)?'預覽合成':'確認合成'):'成品空間不足')+'</button>';
       }).join('');
     }
     if(f.legend&&!suspended)controls+='<button id="bookTrack" aria-pressed="'+(run.tracked===f.id)+'">'+(run.tracked===f.id?'取消追蹤':'追蹤材料')+'</button>';
     detail.innerHTML='<header>'+mini(f.id)+'<div><small>'+ranks[f.rank]+' · '+(f.legend?'異名合成':'同名升階')+'</small><h3>'+d.name+'</h3></div></header><div class="forge-materials">'+ingredients.join('<i aria-hidden="true">＋</i>')+'</div><p>'+d.desc+'</p><div class="forge-timing">首發 '+d.first/10+' 秒　·　'+(d.cd?'CD '+d.cd/10+' 秒':'每戰一次')+'　·　效果值 '+d.values[f.rank]+'</div><div class="forge-actions">'+controls+'</div>';
-    detail.querySelectorAll('[data-merge]').forEach(b=>b.onclick=()=>mergePair(...b.dataset.merge.split(',').map(Number)));
+    detail.querySelectorAll('[data-merge]').forEach(b=>b.onclick=()=>{
+      const [a,second]=b.dataset.merge.split(',').map(Number);
+      if(Rift.gateRound(run))showStudy(choices.find(c=>c.a.uid===a&&c.b.uid===second));
+      else mergePair(a,second);
+    });
     if($('bookTrack'))$('bookTrack').onclick=()=>{
       toggleTracking(f.id);draw();$('bookTrack').focus({preventScroll:true});
     };
@@ -842,6 +907,8 @@ function renderMarket(){
   $('odds').innerHTML='ⓘ '+Rift.rollOdds(run).map(p=>'<span>'+p+'%</span>').join(' ');
   $('refresh').disabled=!inShop()||run.gold<1||run.shop.every(o=>o?.pinned);$('logButton').hidden=!fighting;
   const root=$('stock');
+  const study=ForgeStudy.firePair(run);
+  $('compareLoadouts').hidden=!study;
   if(fighting)return;
   root.replaceChildren();
   run.shop.forEach((o,n)=>{
@@ -866,7 +933,14 @@ function renderMarket(){
     const buy=button('',()=>{},!inShop()||run.gold<o.price);
     buy.className='buy-price';buy.textContent=(o.sale?'半價 ':'')+o.price;
     buy.title='購買'+d.name+'（'+o.price+' 金）';buy.setAttribute('aria-label',buy.title);
-    buy.onclick=e=>{e.stopPropagation();purchase(n);};card.append(buy);root.append(card);
+    buy.onclick=e=>{
+      e.stopPropagation();
+      const item=purchase(n);
+      if(item&&study?.slot===n){
+        const pair=Rift.combinations(run).find(c=>c.a.uid===study.a.uid&&c.b.uid===item.uid);
+        if(pair)showStudy(pair);
+      }
+    };card.append(buy);root.append(card);
   });
 }
 const effects=new CombatEffects($('combatFx'));
@@ -993,6 +1067,7 @@ function renderRouteChoice(){
 function render(){
   $('app').classList.toggle('fighting',!!battle);
   $('app').classList.toggle('opening',Rift.opening(run));
+  $('app').classList.toggle('gate-round',!!Rift.gateRound(run));
   openingView.show(run,battle);
   const wardAnchor=battle?$('practice'):document.querySelector('.bag-tabs');
   if($('ward').nextElementSibling!==wardAnchor)wardAnchor.before($('ward'));
@@ -1004,6 +1079,7 @@ function render(){
   $('phaseLabel').textContent=(practice||trialName)?(battle.done?'試演結束':paused?'試演暫停':'試演中'):
     battle?(battle.done?'戰鬥結束':paused?'已暫停':'交戰中'):(inShop()?'整備中':'戰果');
   renderRouteChoice();
+  if(inShop()&&Rift.gateRound(run))$('phaseLabel').textContent=ForgeStudy.threat(run);
   $('practice').hidden=practice?!paused||battle.done:!inShop();
   $('practice').textContent=practice?'結束試演':'試演';
   $('stepBattle').hidden=!paused||!battle||battle.done;
@@ -1026,6 +1102,7 @@ function render(){
   $('capacity').disabled=!!battle;
   $('action').textContent=battle?(battle.done?(battle.won?'領取戰果　→':'查看戰果　→'):paused?'▶　繼續':'Ⅱ　暫停'):run.phase==='won'?'章節完成　✓':run.phase==='lost'?'重新挑戰':'▶　開始戰鬥';
   if(practice&&battle.done)$('action').textContent='返回整備';
+  if(canRetryBoss())$('action').textContent='回到首領戰前整備';
   if(Rift.opening(run)){
     if(inShop())$('action').textContent=run.level===0?'迎戰蝠群':'迎戰晶甲蟲';
     if(battle?.won&&!practice)$('action').textContent=run.level===0?'前往城門 →':'前往符印攤 →';
@@ -1059,7 +1136,7 @@ function newRun(){
   effects.clear();
   hasRun=true;onHome=false;$('home').hidden=true;$('app').classList.remove('on-home');
   run=freshRun();run.journal=journal;Journal.equip(run,journal);battle=null;paused=false;practice=false;speed=1;sel=null;accum=0;
-  dismiss();setBook(true);commit(sidePathDemo?'已返回第七戰，可重新選路。':'地窟蝠群正在逼近。');
+  dismiss();setBook(true);commit(sidePathDemo?'已返回第七戰，可重新選路。':gateDemo?'已返回第三戰的符印攤。':'地窟蝠群正在逼近。');
   $('action').focus({preventScroll:true});
 }
 function goHome(){
@@ -1183,20 +1260,29 @@ function leavePractice(){
   if(compactLayout.matches)$('stage').scrollTop=0;
   info('已返回戰前整備，可調整配置再試。');
 }
+function canRetryBoss(){
+  return !!(battle?.done&&!battle.won&&!practice&&!suspended&&run.bossEntry);
+}
+function settleBattle(){
+  effects.clear();const won=battle.won;
+  const reward=won&&Journal.clearClockPass(journal,run);
+  if(won)journal.best=Math.max(journal.best,roundNumber());
+  run.energy=battle.energy;Rift.total(run,won,battle.hp);battle=null;paused=false;sel=null;
+  setBook(true);Journal.applyBoard(run,journal);
+  commit(reward?clockPassPrize[reward]+'。已進入第八戰整備。':won?'戰果已領取。':'挑戰結束。');outcome();
+  if(won&&inShop())$('action').focus({preventScroll:true});
+}
 function action(){
   if(modal)return;
   if(battle){
     if(battle.done){
       if(suspended){finishSideBattle();return;}
       if(practice){leavePractice();return;}
-      effects.clear();const won=battle.won;
-      const reward=won&&Journal.clearClockPass(journal,run);
-      if(won)journal.best=Math.max(journal.best,roundNumber());
-      run.energy=battle.energy;Rift.total(run,won,battle.hp);battle=null;paused=false;sel=null;
-      setBook(true);
-      Journal.applyBoard(run,journal);
-      commit(reward?clockPassPrize[reward]+'。已進入第八戰整備。':won?'下一場整備已開放。':'挑戰結束。');outcome();
-      if(won&&inShop())$('action').focus({preventScroll:true});
+      if(canRetryBoss()&&Rift.retryBoss(run)){
+        effects.clear();battle=null;paused=false;accum=0;sel=null;inspectOpen=false;
+        Journal.equip(run,journal);setBook(true);commit('已回到進入首領商店時的盤面，可重新購物。');
+        $('action').focus({preventScroll:true});
+      }else settleBattle();
     }else{paused=!paused;accum=0;render();}
     return;
   }
@@ -1204,6 +1290,8 @@ function action(){
   beginBattle(false);
 }
 $('practice').onclick=()=>{if(practice)leavePractice();else beginBattle(true);};
+$('compareLoadouts').onclick=()=>showStudy(ForgeStudy.firePair(run));
+$('endBossRun').onclick=()=>{if(canRetryBoss())settleBattle();};
 $('forkAction').onclick=()=>{
   if(!inShop()||!Rift.opening(run)||!Opening.change(run))return;
   sel=null;inspectOpen=false;commit();
@@ -1233,7 +1321,7 @@ $('refresh').onclick=()=>{if(Rift.roll(run)){sel=null;commit('已刷新商店，
 $('speed').onclick=()=>{speed=speed===1?2:speed===2?4:1;render();};
 $('logButton').onclick=()=>{if(battle)showDialog('完整戰鬥紀錄','<div class="event-list">'+battle.log.map(row=>'<div><time>'+(row.t/10).toFixed(1)+' s</time>'+row.text+'</div>').join('')+'</div>');};
 function restartPrompt(){
-  const description=sidePathDemo?'返回第七戰的試玩起點，沿用此試玩存檔已解鎖的背包格。':'將帶著輕斬、火矢、分岔和 4 金重回蝠群前，沿用已解鎖的背包格。';
+  const description=sidePathDemo?'返回第七戰的試玩起點，沿用此試玩存檔已解鎖的背包格。':gateDemo?'返回第三戰商店，帶著起手技能和 14 金重新試配。':'將帶著輕斬、火矢、分岔和 4 金重回蝠群前，沿用已解鎖的背包格。';
   showDialog('重新開始挑戰','<p>'+description+'</p><button id="confirmRestart" class="primary">重新開始</button>');
   $('confirmRestart').onclick=newRun;
 }
@@ -1293,7 +1381,7 @@ resize();setBook(true);
 goHome();
 if(trialEntry==='watch')openWatchTrial();
 if(trialEntry==='ranger')openRangerTrial();
-if(sidePathDemo||openingDemo)enterGame();
+if(sidePathDemo||openingDemo||gateDemo)enterGame();
 function advanceBattle(ticks){
   for(let n=0;n<ticks&&!battle.done;n++)battle.step();
   if(battle.done){

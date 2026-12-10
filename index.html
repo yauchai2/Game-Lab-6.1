@@ -7,10 +7,11 @@
   <title>裂印 · 苔門地窟</title>
   <link rel="icon" href="data:,">
   <link rel="stylesheet" href="style.css?v=9">
-  <link rel="stylesheet" href="field.css?v=14">
-  <script defer src="rules.js?v=14"></script>
-  <script defer src="battle.js?v=14"></script>
+  <link rel="stylesheet" href="field.css?v=15">
+  <script defer src="rules.js?v=15"></script>
+  <script defer src="battle.js?v=15"></script>
   <script defer src="opening.js?v=1"></script>
+  <script defer src="forge-study.js?v=1"></script>
   <script defer src="vendor/matter-0.20.0.min.js"></script>
   <script defer src="reserve.js?v=9"></script>
   <script defer src="combat-fx.js?v=11"></script>
@@ -20,7 +21,7 @@
   <script defer src="fusion-lines.js?v=9"></script>
   <script defer src="watch-trial.js?v=11"></script>
   <script defer src="ranger-trial.js?v=13"></script>
-  <script defer src="game.js?v=14"></script>
+  <script defer src="game.js?v=15"></script>
 </head>
 <body><div id="stage"><main id="app" class="on-home">
   <section id="home" aria-label="冒險營地">
@@ -96,7 +97,7 @@
   <section id="openingLesson" hidden><div><h2></h2><p></p></div><button id="forkAction"></button></section>
   <section id="lower" aria-label="符印攤">
     <div id="stock"></div><div id="sellDrop"></div>
-    <div class="shop-strip"><button id="odds" aria-label="查看刷新機率"></button><button id="refresh" aria-label="刷新商品，消耗一金">↻ 刷新 <b>1</b></button></div>
+    <div class="shop-strip"><button id="odds" aria-label="查看刷新機率"></button><button id="compareLoadouts" hidden>比較火矢</button><button id="refresh" aria-label="刷新商品，消耗一金">↻ 刷新 <b>1</b></button></div>
   </section>
   <div class="battle-controls">
     <span id="wallet" class="wallet" aria-label="持有金幣"><i aria-hidden="true"></i><b id="gold"></b></span>
@@ -113,7 +114,7 @@
       <dl class="defense-summary" aria-label="本場承傷"><div><dt>護盾吸收</dt><dd id="absorbedTotal"></dd></div><div><dt>生命損失</dt><dd id="lostTotal"></dd></div><div><dt>實際回血</dt><dd id="healTotal"></dd></div></dl>
       <p id="routeReward" hidden></p>
       <p id="rangerSummary" hidden></p>
-      <div id="reportTabs" class="folio-tabs"></div><div id="reportRows"></div><footer id="reportFoot"></footer>
+      <div id="reportTabs" class="folio-tabs"></div><div id="reportRows"></div><footer id="reportFoot"><button id="endBossRun" hidden>結束冒險</button></footer>
     </div>
   </section>
   <div id="thread" hidden aria-hidden="true"></div><p id="status" role="status"></p><div id="carry" hidden aria-hidden="true"><div id="carriedTiles"></div></div>
