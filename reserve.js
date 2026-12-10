@@ -10,6 +10,7 @@ class ReserveTray {
     this.items = [];
     this.width = 0;
     this.height = 0;
+    this.dense = false;
     this.elapsed = 0;
     this.held = null;
     this.reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
@@ -35,7 +36,9 @@ class ReserveTray {
     this.items = items;
     const width = this.element.clientWidth, height = this.element.clientHeight;
     if (!width || !height) return;
-    const resized = width !== this.width || height !== this.height;
+    const dense = items.length > 4;
+    const resized = width !== this.width || height !== this.height || dense !== this.dense;
+    this.dense = dense;
     if (resized) this.resize(width, height);
     for (const [uid, entry] of this.entries) {
       const item = items.find(i => i.uid === uid);
@@ -48,8 +51,9 @@ class ReserveTray {
     for (const [index, item] of items.entries()) {
       if (this.entries.has(item.uid)) continue;
       const {cells,w,h} = Rift.geometry(item.id, item.rot);
-      // Leave space for a long piece to turn, and for two pieces to stack on short screens.
-      const size = Math.min(34, Math.floor(Math.min(width - 3, height * .43) / Math.hypot(w, h)));
+      // Scale crowded trays by their available area, leaving room for irregular shapes to settle.
+      const areaSize = dense ? Math.sqrt(width * height / (Rift.reserveLimit * 6)) : 34;
+      const size = Math.max(1, Math.floor(Math.min(areaSize, (width - 3) / Math.hypot(w,h), height * .43 / Math.hypot(w,h))));
       const parts = cells.map(([x,y]) => Matter.Bodies.rectangle((x+.5)*size, (y+.5)*size, size, size));
       const body = Matter.Body.create({parts, restitution: .28, friction: .52, frictionAir: .016, sleepThreshold: 32});
       const button = this.makeButton(item);
@@ -60,7 +64,9 @@ class ReserveTray {
       this.entries.set(item.uid, entry);
       if (this.held === item.uid) button.classList.add('is-held');
       else Matter.Composite.add(this.engine.world, body);
-      this.position(entry, width*(index ? .66 : .34), size*(index ? 2.6 : .8), index ? -.1 : .13);
+      const x = dense ? width * (index%2 ? .72 : .28) : width * (index ? .66 : .34);
+      const y = dense ? height * (.12 + Math.floor(index/2)*.14) : size * (index ? 2.6 : .8);
+      this.position(entry, x, y, index%2 ? -.1 : .13);
     }
     if (resized && this.entries.size) this.settle();
     this.paint();

@@ -94,9 +94,12 @@ const Rift = (() => {
   function offer(id,rank,sale=false) {
     return {id,rank,price:sale?Math.floor(prices[rank]/2):prices[rank],sale};
   }
+  const reserveLimit=10;
+  const starterCells=['0,0','1,0','2,0','0,1','1,1','2,1'];
+  const reserveCount=(s,except=[])=>s.items.filter(i=>i.x==null&&!except.includes(i.uid)).length;
   function fresh() {
-    return {region:0,level:0,hp:30,gold:8,energy:5,phase:'shop',expansion:0,nextId:2,
-      open:['0,0','1,0','2,0','0,1','1,1','2,1'],items:[{uid:1,id:'slash',rank:0,rot:0,x:0,y:0,resale:0,locked:false}],shop:page(0)};
+    return {region:0,level:0,hp:30,gold:8,energy:5,phase:'shop',nextId:2,
+      open:starterCells.slice(),items:[{uid:1,id:'slash',rank:0,rot:0,x:0,y:0,resale:0,locked:false}],shop:page(0)};
   }
   function occupies(i,x,y) {
     return i.x!=null&&geometry(i.id,i.rot).cells.some(([a,b])=>i.x+a===x&&i.y+b===y);
@@ -111,7 +114,7 @@ const Rift = (() => {
       const rot=(i.rot+k)%4;
       for(let y=0;y<5;y++) for(let x=0;x<5;x++) if(fits(s,i,x,y,rot,except)) return {x,y,rot};
     }
-    if(s.items.filter(j=>j.x==null&&j.uid!==i.uid&&!except.includes(j.uid)).length<2) return {x:null,y:null,rot:i.rot};
+    if(reserveCount(s,[i.uid,...except])<reserveLimit) return {x:null,y:null,rot:i.rot};
     return null;
   }
   function buy(s,n,at,rotation=0) {
@@ -119,7 +122,7 @@ const Rift = (() => {
     if(s.phase!=='shop'||!o||s.gold<o.price) return false;
     const item={uid:s.nextId,id:o.id,rank:o.rank,rot:rotation,locked:false,resale:Math.floor(o.price/2)};
     const pos=at || locate(s,item);
-    if(!pos || (pos.x!=null&&!fits(s,item,pos.x,pos.y,pos.rot)) || (pos.x==null&&s.items.filter(j=>j.x==null).length>=2)) return false;
+    if(!pos || (pos.x!=null&&!fits(s,item,pos.x,pos.y,pos.rot)) || (pos.x==null&&reserveCount(s)>=reserveLimit)) return false;
     Object.assign(item,pos); s.nextId++; s.gold-=o.price; s.shop[n]=null;s.items.push(item);return item;
   }
   function roll(s) {
@@ -192,10 +195,9 @@ const Rift = (() => {
     }
     return map;
   }
-  function expand(s,x,y) {
-    const k=key(x,y);
-    if(s.phase!=='expand'||s.expansion<1||x<0||y<0||x>4||y>4||s.open.includes(k)||!dirs.some(([a,b])=>s.open.includes(key(x+a,y+b))))return false;
-    s.open.push(k);if(--s.expansion===0)s.phase='shop';return true;
+  function adjacent(a,b){
+    if(a.x==null||b.x==null)return false;
+    return geometry(a.id,a.rot).cells.some(([x,y])=>dirs.some(([dx,dy])=>occupies(b,a.x+x+dx,a.y+y+dy)));
   }
   function total(s,won,hp) {
     if(s.phase!=='battle')return;
@@ -206,16 +208,15 @@ const Rift = (() => {
     s.hp=s.level===3?max:Math.min(max,s.hp+6);
     if(s.level===3){s.phase='won';return;}
     s.level++; s.shop=page(s.level,s.region).map((next,n)=>s.shop[n]?.pinned?s.shop[n]:next);
-    s.expansion=s.level<=2?2:0;s.phase=s.expansion?'expand':'shop';
+    s.phase='shop';
   }
   function delve(s){
     const next=(s.region??0)+1;
     if(s.phase!=='won'||s.level!==3||next>=regions.length)return false;
     s.region=next;s.level=0;s.energy=5;
     s.shop=page(0,next).map((o,n)=>s.shop[n]?.pinned?s.shop[n]:o);
-    s.expansion=Math.min(2,25-s.open.length);
-    s.phase=s.expansion?'expand':'shop';
+    s.phase='shop';
     return true;
   }
-  return {defs,dirs,ranks,pets,strength,prices,rollOdds,recipes,formulas,accepts,encounters,regions,region,encounter,delve,key,fresh,geometry,occupies,fits,locate,buy,roll,combinations,merge,shopPairs,buyMerged,links,expand,total};
+  return {defs,dirs,ranks,pets,strength,prices,rollOdds,recipes,formulas,accepts,encounters,regions,region,encounter,delve,key,fresh,geometry,occupies,fits,locate,buy,roll,combinations,merge,shopPairs,buyMerged,links,adjacent,reserveLimit,reserveCount,starterCells,total};
 })();

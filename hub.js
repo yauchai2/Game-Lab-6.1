@@ -21,6 +21,7 @@ class Camp {
     if(data.item)this.actions.inspect(+data.item);
     else if(data.pocket){this.inventory=data.pocket;this.render();}
     else if(data.slots){this.slotPage++;this.render();}
+    else if(data.boardTalent)this.actions.unlockBoard();
     else if(data.train)this.actions.train(data.train);
     else if(data.claim)this.actions.claim(+data.claim);
     else if(data.site)this.actions.startDungeon(data.site);
@@ -84,7 +85,13 @@ class Camp {
       const lv=j.levels[key],cost=Journal.price(lv),full=lv>=5;
       return '<button class="upgrade" data-train="'+key+'" '+(full||cost>j.stars?'disabled':'')+'><small>Lv. '+lv+' / 5</small>'+FieldArt.canvas(d.icon)+'<b>'+d.name+' +'+d.step+'</b><span>'+(full?'已滿級':cost+' 星砂')+'</span></button>';
     }).join('');
-    return this.heading('growth','成長')+'<div class="training-layout"><section class="milestones"><header><h2>封印里程</h2><span>最佳 '+j.best+' / 12</span></header><ol>'+steps+'</ol></section><section class="training-cards"><h2>能力訓練</h2><p>提升生命上限、主動攻擊傷害或開戰格擋。下場戰鬥生效。</p>'+this.stats(j)+'<div class="upgrade-row">'+cards+'</div></section></div>';
+    const next=Journal.nextBoard(j),open=new Set([...Rift.starterCells,...j.board]);
+    const board=Array.from({length:25},(_,n)=>{
+      const cell=Rift.key(n%5,Math.floor(n/5));
+      return '<i class="'+(open.has(cell)?'known':next?.cells.includes(cell)?'next':'')+'"></i>';
+    }).join('');
+    const talent='<section class="board-talent"><div class="talent-grid" aria-hidden="true">'+board+'</div><div><h2>背包擴格</h2><p>'+open.size+' / 25 格 · 永久解鎖</p></div><button data-board-talent="1" '+(!next||j.stars<next.cost?'disabled':'')+'>'+(next?'解鎖 '+next.cells.length+' 格<small>'+next.cost+' 星砂</small>':'已全數解鎖')+'</button></section>';
+    return this.heading('growth','成長')+talent+'<div class="training-layout"><section class="milestones"><header><h2>封印里程</h2><span>最佳 '+j.best+' / 12</span></header><ol>'+steps+'</ol></section><section class="training-cards"><h2>能力訓練</h2><p>提升生命上限、主動攻擊傷害或開戰格擋。下場戰鬥生效。</p>'+this.stats(j)+'<div class="upgrade-row">'+cards+'</div></section></div>';
   }
   dungeons(j){
     const list=Journal.sites.map(s=>{

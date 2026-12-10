@@ -115,7 +115,7 @@ body,html,#stage{background:#243e4b}
 .book,#enemyDeck{border-color:#849982;background:linear-gradient(155deg,#567c70,#355c5b);box-shadow:inset 0 0 0 2px #71917b,0 2px #8e9a7e}
 .board-wrap,.reserve-row,.intent-mat,#enemyInfo{background:#294b54;border-color:#93a38a}
 .cell.locked{background:#26454c;border-color:#31505a}.cell.empty{background:#48675f;border-color:#8e9b7e}
-.cell.good,.cell.placement,.cell.grow{background:#648862;border-color:#d5dba4}
+.cell.good,.cell.placement{background:#648862;border-color:#d5dba4}
 .tile-shape.gem-shape>span{background:linear-gradient(45deg,#578b84 49%,#a1d5af 50%);border-color:#476f6c}
 .bag-tabs button,.bag-tabs summary,#stow{background:#38615e;color:#fff1cc;border-color:#90a38c}.bag-tabs #stow{background:#497763}
 #lower{color:var(--navy)}.card h3{background:#f6e8c6ed;color:#273f4a;text-shadow:none}.card:before,.sold:before{background:linear-gradient(#d5aa72,#b18b61 54%,#927453 55%);border-color:#ac956f}
@@ -137,3 +137,12 @@ body,html,#stage{background:#243e4b}
 }
 
 .on-home #status{bottom:calc(70px + env(safe-area-inset-bottom));color:#fff6d9;background:#294e4e}
+
+.board-talent{display:flex;align-items:center;gap:14px;margin-bottom:13px;padding:10px 15px;border:1px solid #a9ad8e;border-radius:10px;background:linear-gradient(120deg,#e0e8c9,#fff1ce)}
+.board-talent p{font-size:13px;color:#53665b;margin-top:3px}
+#home .board-talent button{margin-left:auto;min-height:42px;min-width:95px;padding:5px 8px;border-radius:6px;background:#285e54;border:1px solid #527565;color:#fff4d6}
+#home .board-talent button:hover:not(:disabled){color:#fff4d6;background:#357162}
+.board-talent button small{display:block;font-size:11px;color:#fbd78f}
+.talent-grid{width:61px;height:61px;flex:none;display:grid;grid-template-columns:repeat(5,1fr);gap:2px;padding:4px;background:#fcf1d4;border:1px solid #a7ab8f;border-radius:5px}
+.talent-grid i{background:#d9cfad;border-radius:1px}.talent-grid .known{background:#518576}.talent-grid .next{background:#e7b655}
+@media(max-width:420px){.board-talent{gap:8px;padding:8px}.talent-grid{width:50px;height:50px}.board-talent p{font-size:11px}.board-talent button{font-size:13px}.board-talent button small{font-size:10px}}

@@ -6,6 +6,7 @@ const path = require('node:path');
 const vm = require('node:vm');
 const source = ['rules.js','battle.js'].map(name=>fs.readFileSync(path.join(__dirname,'..',name),'utf8')).join('\n');
 const {Rift:R,Battle}=vm.runInNewContext(source+'\n;({Rift,Battle})');
+const J=vm.runInNewContext(source+'\n'+fs.readFileSync(path.join(__dirname,'..','journal.js'),'utf8')+'\n;Journal');
 const item=(uid,id,x,y,rot=0,rank=R.defs[id].min)=>({uid,id,x,y,rot,rank,locked:false,resale:0});
 function preset(level, items) {
   const s=R.fresh(); s.level=level;s.items=items;s.open=Array.from({length:25},(_,n)=>R.key(n%5,Math.floor(n/5)));
@@ -45,14 +46,14 @@ for(const fast of [false,true])test('Four fixed shops through victory: '+(fast?'
   const base={slash:[0,0],fire:[1,0]};
   if(!fast)base.shield=[0,1];
   loadout(s,base);battleAndCollect(s,fast?27:30);
-  assert.ok(R.expand(s,0,2));assert.ok(R.expand(s,1,2));
+  const journal=J.restore(s);assert.ok(J.unlockBoard(journal));J.applyBoard(s,journal);
   assert.ok(R.buy(s,0));
   let c=R.combinations(s).find(c=>c.id==='fire');assert.ok(R.merge(s,c.a.uid,c.b.uid));
   c=R.combinations(s).find(c=>c.id==='lava');assert.ok(R.merge(s,c.a.uid,c.b.uid));
   assert.ok(R.buy(s,2));if(fast)assert.ok(R.buy(s,3));
   const mid={lava:[0,0],quake:[0,1],slash:[2,1]}; if(fast)mid.early=[1,2];
   loadout(s,mid);battleAndCollect(s,fast?26:18);
-  assert.ok(R.expand(s,3,0));assert.ok(R.expand(s,2,2));
+  assert.ok(J.unlockBoard(journal));J.applyBoard(s,journal);
   if(fast)assert.ok(R.buy(s,1));assert.ok(R.buy(s,3));
   const boss={lava:[1,0],shield:[0,0,1],slash:[0,2],interrupt:[2,2]};
   if(fast)boss.early=[1,1,1];
@@ -78,17 +79,16 @@ test('Reflection, frost, opening guard, dodge and redirect use their own trigger
   while(b.tick<50)b.step();
   assert.equal(b.enemies[1].hp,0);assert.ok(b.log.some(r=>r.text.startsWith('倒戈')));
 });
-test('Locked materials, disconnected expansion and an invalid purchase preserve state',()=>{
+test('Locked materials and a purchase into closed cells preserve state',()=>{
   const s=R.fresh();assert.equal(R.buy(s,3,{x:4,y:4,rot:0}),false);assert.equal(s.gold,8);
   s.items.push(item(2,'slash',1,0));s.items[0].locked=true;assert.equal(R.combinations(s).length,0);
-  s.phase='expand';s.expansion=2;assert.equal(R.expand(s,4,4),false);assert.equal(s.expansion,2);
 });
 
 test('Held offers survive refresh and round rewards until bought',()=>{
   const s=R.fresh(),held=s.shop[0];
   held.pinned=true;assert.ok(R.roll(s));assert.equal(s.shop[0],held);
   s.phase='battle';R.total(s,true,29);assert.equal(s.shop[0],held);
-  R.expand(s,0,2);R.expand(s,1,2);assert.ok(R.buy(s,0));
+  assert.ok(R.buy(s,0));
   assert.equal(s.shop[0],null);
 });
 test('Shop fusion can consume its target on a full board and charges only once',()=>{
@@ -117,7 +117,7 @@ test('Legacy first-region victory continues across all twelve encounters',()=>{
       s.phase='battle';R.total(s,true,20);
     }
     assert.equal(s.phase,'won');assert.equal(R.delve(s),area<2);
-    if(area<2){assert.equal(s.energy,5);assert.equal(s.phase,'expand');}
+    if(area<2){assert.equal(s.energy,5);assert.equal(s.phase,'shop');}
   }
 });
 
@@ -163,7 +163,6 @@ test('The opening guard and a fully defended strike never show phantom HP loss',
   assert.equal(events.at(-1).absorbed,2);assert.equal(events.at(-1).damage,2);assert.equal(events.at(-1).kind,'heavy');
 });
 
-const J=vm.runInNewContext(source+'\n'+fs.readFileSync(path.join(__dirname,'..','journal.js'),'utf8')+'\n;Journal');
 test('Legacy progress, one-time milestones and permanent training survive a fresh expedition',()=>{
   const s=R.fresh();s.region=1;s.level=1;
   const j=J.restore(s);assert.equal(j.best,5);
@@ -184,4 +183,31 @@ test('Dungeon rewards respect unlocks and floors, leave the main run intact, and
   assert.equal(JSON.stringify(s),snapshot);j.pet='cloud';J.equip(s,j);
   const next=J.challenge(s,j,J.sites[1]);assert.equal(next.challenge.floor,2);
   const challenger=new Battle(next);challenger.lightWard();assert.equal(challenger.block,5);
+});
+
+test('Only camp talents open board cells and previously unlocked cells carry into new runs',()=>{
+  const s=R.fresh(),journal=J.restore(s);
+  s.phase='battle';R.total(s,true,30);
+  assert.equal(s.phase,'shop');assert.equal(s.open.length,6);
+  assert.equal(J.unlockBoard(journal),3);assert.equal(journal.stars,5);
+  J.applyBoard(s,journal);assert.equal(s.open.length,9);
+  assert.equal(J.unlockBoard(journal),4);assert.equal(journal.stars,0);
+  assert.equal(J.unlockBoard(journal),false);
+  const newRun=R.fresh();J.applyBoard(newRun,journal);assert.equal(newRun.open.length,13);
+  const oldRun=R.fresh();oldRun.open.push('0,2','3,0');
+  J.applyBoard(newRun,J.restore(oldRun));assert.ok(newRun.open.includes('3,0'));
+});
+test('The reserve stops at ten and a fusion can reclaim its two material slots',()=>{
+  const s=R.fresh();s.open=[];s.gold=100;
+  s.items=Array.from({length:9},(_,n)=>item(n+1,'slash',null,null));
+  s.nextId=10;assert.ok(R.buy(s,0));assert.equal(R.reserveCount(s),10);
+  const full=JSON.stringify(s);assert.equal(R.buy(s,1),false);assert.equal(JSON.stringify(s),full);
+  assert.ok(R.merge(s,1,2));assert.equal(R.reserveCount(s),9);assert.ok(R.buy(s,1));
+});
+test('Only shared edges count as neighboring fusion candidates',()=>{
+  const a=item(1,'fire',0,0), b=item(2,'fissure',2,1);
+  assert.equal(R.adjacent(a,b),false);
+  b.y=0;assert.equal(R.adjacent(a,b),true);
+  a.rot=1;b.x=1;b.y=1;assert.equal(R.adjacent(a,b),true);
+  b.x=null;assert.equal(R.adjacent(a,b),false);
 });

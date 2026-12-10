@@ -11,11 +11,32 @@ const Journal=(()=>{
     {id:'keep',name:'勇者地下城',unlock:4,floors:4,reward:5,foes:['殘甲衛','巡門像','石冠騎士'],levels:[2,2,3]},
     {id:'grove',name:'祝福地下城',unlock:8,floors:4,reward:6,foes:['白枝守衛','露光蝶','祭壇守望者'],levels:[0,1,3]}
   ];
+  const boardTiers=[
+    ['0,2','1,2','2,2'],['3,0','3,1','3,2','0,3'],['1,3','2,3','3,3','4,3'],
+    ['4,0','4,1','4,2','4,4'],['0,4','1,4','2,4','3,4']
+  ];
+  function nextBoard(j){
+    for(const [index,tier] of boardTiers.entries()){
+      const cells=tier.filter(cell=>!j.board.includes(cell));
+      if(cells.length)return {cells,cost:3+2*index};
+    }
+    return null;
+  }
+  function unlockBoard(j){
+    const next=nextBoard(j);
+    if(!next||j.stars<next.cost)return false;
+    j.stars-=next.cost;j.board.push(...next.cells);
+    return next.cells.length;
+  }
+  function applyBoard(run,j){
+    run.open=[...new Set([...Rift.starterCells,...run.open,...j.board])];
+  }
   const milestones=[1,3,4,6,8,10,12];
   function restore(run){
     const best=(run.region||0)*4+run.level+(run.phase==='won'?1:0);
     const data=run.journal||{};
     return {stars:8,claimed:[],pet:'moss',...data,best:Math.max(best,data.best||0),
+      board:data.board??run.open.filter(cell=>!Rift.starterCells.includes(cell)),
       levels:{life:0,power:0,guard:0,...data.levels},clears:{...data.clears}};
   }
   const price=level=>4+2*level;
@@ -31,6 +52,7 @@ const Journal=(()=>{
     j.stars+=rewardAt(n);j.claimed.push(n);return true;
   }
   function equip(run,j){
+    applyBoard(run,j);
     const max=30+j.levels.life*training.life.step;
     run.hp=Math.min(max,run.hp+max-(run.maxHP||30));run.maxHP=max;
     run.power=j.levels.power;run.guard=j.levels.guard*training.guard.step;run.pet=j.pet;
@@ -54,5 +76,5 @@ const Journal=(()=>{
     if(!site||j.best<site.unlock||quest.floor>site.floors||quest.floor!==(j.clears[site.id]||0)+1)return false;
     j.clears[site.id]=quest.floor;j.stars+=site.reward;return true;
   }
-  return {training,sites,milestones,restore,price,train,claim,rewardAt,equip,challenge,clear};
+  return {training,sites,milestones,restore,price,train,nextBoard,unlockBoard,applyBoard,claim,rewardAt,equip,challenge,clear};
 })();

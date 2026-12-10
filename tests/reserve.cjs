@@ -69,3 +69,20 @@ test('A resize restores a reachable pile and tossing never changes combat grid o
   }
   assert.deepEqual([fire.x,fire.y,fire.rot], [null,null,0]);
 });
+
+test('A compact tray fits ten loose pieces and releases any one of them', () => {
+  const tray = makeTray();
+  tray.element.clientWidth = 48;
+  tray.element.clientHeight = 130;
+  const items = Array.from({length:10}, (_, n) => ({...fire,uid:n+1,rot:n%4}));
+  tray.sync(items);
+  assert.equal(tray.entries.size,10);
+  for (const {body} of tray.entries.values()) {
+    assert.ok(body.bounds.min.x >= -1 && body.bounds.max.x <= tray.width + 1);
+    assert.ok(body.bounds.min.y >= -1 && body.bounds.max.y <= tray.height + 1);
+  }
+  tray.pickUp(6);
+  assert.equal(tray.engine.world.bodies.filter(body => !body.isStatic).length,9);
+  tray.release();
+  assert.equal(tray.engine.world.bodies.filter(body => !body.isStatic).length,10);
+});

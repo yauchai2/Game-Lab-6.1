@@ -6,17 +6,17 @@
   <meta name="theme-color" content="#315d68">
   <title>裂印 · 苔門地窟</title>
   <link rel="icon" href="data:,">
-  <link rel="stylesheet" href="style.css?v=7">
-  <link rel="stylesheet" href="field.css?v=7">
-  <script defer src="rules.js?v=7"></script>
-  <script defer src="battle.js?v=7"></script>
+  <link rel="stylesheet" href="style.css?v=8">
+  <link rel="stylesheet" href="field.css?v=8">
+  <script defer src="rules.js?v=8"></script>
+  <script defer src="battle.js?v=8"></script>
   <script defer src="vendor/matter-0.20.0.min.js"></script>
-  <script defer src="reserve.js?v=7"></script>
-  <script defer src="combat-fx.js?v=7"></script>
-  <script defer src="journal.js?v=7"></script>
-  <script defer src="field-art.js?v=7"></script>
-  <script defer src="hub.js?v=7"></script>
-  <script defer src="game.js?v=7"></script>
+  <script defer src="reserve.js?v=8"></script>
+  <script defer src="combat-fx.js?v=8"></script>
+  <script defer src="journal.js?v=8"></script>
+  <script defer src="field-art.js?v=8"></script>
+  <script defer src="hub.js?v=8"></script>
+  <script defer src="game.js?v=8"></script>
 </head>
 <body><div id="stage"><main id="app" class="on-home">
   <section id="home" aria-label="冒險營地">
@@ -68,10 +68,11 @@
         <div class="schedule-scroll"><h3>技能施放順序</h3><table><thead><tr><th>技能</th><th>首發</th><th>冷卻</th><th id="timingColumn">接通寶石</th></tr></thead><tbody id="scheduleRows"></tbody></table></div>
       </details><button id="forge" title="查閱合成表">合成表</button></div>
       <div id="touchTools" hidden><button id="touchRotate" aria-label="旋轉選取的拼塊">↻ 旋轉</button><button id="touchInspect">詳情</button><button id="touchClear" aria-label="取消選取">取消</button></div>
-      <span id="capacity"></span>
+      <button id="capacity" title="到營地的成長頁解鎖背包格"></button>
     </header>
+    <div id="fusionPrompt" hidden><span id="fusionPair" aria-live="polite"></span><button id="fusionGo">查看合成 ›</button></div>
     <div class="bag-tray"><div class="board-wrap"><div id="board" aria-label="技能盤"></div></div>
-      <aside class="reserve-row"><span>備用 <b id="reserveCount">0/2</b></span><div id="reserve" role="group" aria-label="備用收納區"><button id="reserveDrop" aria-label="將選取的符印放入備用區"><span aria-hidden="true">＋</span></button></div>
+      <aside class="reserve-row"><button id="reserveList" title="查看備用欄內的符印">備用 <b id="reserveCount">0/10</b></button><div id="reserve" role="group" aria-label="備用收納區"><button id="reserveDrop" aria-label="將選取的符印放入備用區"><span aria-hidden="true">＋</span></button></div>
       </aside>
     </div>
   </section>
