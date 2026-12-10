@@ -89,8 +89,25 @@ const Rift = (() => {
       {name:'白枝祭守',units:[['白枝祭守',1,52,20,62,5,36,15,72,15],['左根晶',0,7,42,52,4],['右根晶',2,7,49,52,4]]}
     ]}
   ];
+  const clockPassCell='3,0';
+  const clockRoutes=[
+    {id:'gate',name:'鐘樓正門',hint:'單體 · 4.5 秒重擊 11',encounter:regions[1].foes[2]},
+    {id:'side',name:'修鐘側道',hint:'雙敵 · 3.8 秒重擊 8',encounter:{name:'修鐘側道',units:[
+      ['敲鐘衛',1,24,20,50,4,29,9,70,8],['左銅鈴',0,12,29,35,4]
+    ]}}
+  ];
   const region=s=>regions[s.region??0];
-  const encounter=s=>s.challenge?.encounter||region(s).foes[s.level];
+  const routes=s=>s.region===1&&s.level===2&&!s.challenge&&!s.watchTrial?clockRoutes:null;
+  function currentRoute(s){
+    const choices=routes(s);
+    return choices&&(choices.find(route=>route.id===s.route)||choices[0]);
+  }
+  const encounter=s=>s.challenge?.encounter||currentRoute(s)?.encounter||region(s).foes[s.level];
+  function selectRoute(s,id){
+    if(s.phase!=='shop'||!routes(s)?.some(route=>route.id===id))return false;
+    s.route=id;
+    return true;
+  }
   const key=(x,y)=>x+','+y;
   function geometry(id,rot=0) {
     const d=defs[id]; let w=d.shape[0].length,h=d.shape.length;
@@ -119,9 +136,9 @@ const Rift = (() => {
   const reserveLimit=10;
   const starterCells=['0,0','1,0','2,0','0,1','1,1','2,1'];
   const reserveCount=(s,except=[])=>s.items.filter(i=>i.x==null&&!except.includes(i.uid)).length;
-  function fresh() {
-    return {region:0,level:0,hp:30,gold:8,energy:5,phase:'shop',nextId:2,
-      open:starterCells.slice(),items:[{uid:1,id:'slash',rank:0,rot:0,x:0,y:0,resale:0,locked:false}],shop:page(0)};
+  function fresh(region=0,level=0) {
+    return {region,level,hp:30,gold:8,energy:5,phase:'shop',nextId:2,
+      open:starterCells.slice(),items:[{uid:1,id:'slash',rank:0,rot:0,x:0,y:0,resale:0,locked:false}],shop:page(level,region)};
   }
   function occupies(i,x,y) {
     return i.x!=null&&geometry(i.id,i.rot).cells.some(([a,b])=>i.x+a===x&&i.y+b===y);
@@ -235,6 +252,7 @@ const Rift = (() => {
     const max=s.maxHP||30;
     s.hp=s.level===3?max:Math.min(max,s.hp+6);
     if(s.level===3){s.phase='won';return;}
+    delete s.route;
     s.level++; s.shop=page(s.level,s.region).map((next,n)=>s.shop[n]?.pinned?s.shop[n]:next);
     s.phase='shop';
   }
@@ -246,5 +264,5 @@ const Rift = (() => {
     s.phase='shop';
     return true;
   }
-  return {defs,dirs,ranks,pets,strength,shieldLimit,openingShield,wardCast,relayDelay,prices,rollOdds,recipes,formulas,accepts,encounters,regions,region,encounter,delve,key,fresh,geometry,occupies,fits,locate,buy,roll,combinations,fusionPosition,merge,shopPairs,buyMerged,links,adjacent,reserveLimit,reserveCount,starterCells,total};
+  return {defs,dirs,ranks,pets,strength,shieldLimit,openingShield,wardCast,relayDelay,prices,rollOdds,recipes,formulas,accepts,encounters,regions,region,encounter,routes,currentRoute,selectRoute,clockPassCell,delve,key,fresh,geometry,occupies,fits,locate,buy,roll,combinations,fusionPosition,merge,shopPairs,buyMerged,links,adjacent,reserveLimit,reserveCount,starterCells,total};
 })();

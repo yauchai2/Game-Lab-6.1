@@ -12,13 +12,16 @@ const Journal=(()=>{
     {id:'grove',name:'祝福地下城',unlock:8,floors:4,reward:6,foes:['白枝守衛','露光蝶','祭壇守望者'],levels:[0,1,3]}
   ];
   const boardTiers=[
-    ['0,2','1,2','2,2'],['3,0','3,1','3,2','0,3'],['1,3','2,3','3,3','4,3'],
+    ['0,2','1,2','2,2'],[Rift.clockPassCell,'3,1','3,2','0,3'],['1,3','2,3','3,3','4,3'],
     ['4,0','4,1','4,2','4,4'],['0,4','1,4','2,4','3,4']
   ];
   function nextBoard(j){
     for(const [index,tier] of boardTiers.entries()){
       const cells=tier.filter(cell=>!j.board.includes(cell));
-      if(cells.length)return {cells,cost:3+2*index};
+      if(cells.length){
+        const discount=index===1&&j.clockPassCleared&&!cells.includes(Rift.clockPassCell)?1:0;
+        return {cells,cost:3+2*index-discount};
+      }
     }
     return null;
   }
@@ -30,6 +33,18 @@ const Journal=(()=>{
   }
   function applyBoard(run,j){
     run.open=[...new Set([...Rift.starterCells,...run.open,...j.board])];
+  }
+  function clockPassReward(j){
+    if(j.clockPassCleared)return null;
+    return j.board.includes(Rift.clockPassCell)?'stars':'cell';
+  }
+  function clearClockPass(j,run){
+    if(run.phase!=='battle'||Rift.currentRoute(run)?.id!=='side')return null;
+    const reward=clockPassReward(j);
+    if(reward==='cell')j.board.push(Rift.clockPassCell);
+    if(reward==='stars')j.stars++;
+    if(reward)j.clockPassCleared=true;
+    return reward;
   }
   const milestones=[1,3,4,6,8,10,12];
   function restore(run){
@@ -76,5 +91,5 @@ const Journal=(()=>{
     if(!site||j.best<site.unlock||quest.floor>site.floors||quest.floor!==(j.clears[site.id]||0)+1)return false;
     j.clears[site.id]=quest.floor;j.stars+=site.reward;return true;
   }
-  return {training,sites,milestones,restore,price,train,nextBoard,unlockBoard,applyBoard,claim,rewardAt,equip,challenge,clear};
+  return {training,sites,milestones,restore,price,train,nextBoard,unlockBoard,applyBoard,clockPassReward,clearClockPass,claim,rewardAt,equip,challenge,clear};
 })();

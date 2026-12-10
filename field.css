@@ -209,3 +209,26 @@ body,html,#stage{background:#243e4b}
 .trial-scores caption{text-align:left;color:#eddaa7;padding:4px 0;font-weight:bold}
 .trial-scores td,.trial-scores th{text-align:center;white-space:nowrap}
 .cell.waiting{outline:2px solid #e9d289;outline-offset:-2px}.cell.waiting .cd-line i{background:#f1cf76}
+
+#arena:has(#routeChoice:not([hidden])){grid-template-rows:auto minmax(0,1fr);align-items:stretch}
+#arena:has(#routeChoice:not([hidden])) .matchup{align-self:end}
+#routeChoice{display:grid;grid-template-columns:1fr 1fr;gap:6px;padding:6px;z-index:3}
+#routeChoice button{
+  min-width:0;min-height:52px;display:flex;flex-direction:column;justify-content:center;align-items:flex-start;gap:1px;
+  text-align:left;padding:5px 9px;background:#f9efd6;color:#243e49;border:1px solid #90a897;border-radius:6px;
+}
+#routeChoice button:hover{color:#1c353e;border-color:#49766a}
+#routeChoice button[aria-pressed=true]{background:#315d55;color:#fff3d6;border-color:#315d55;box-shadow:inset 0 0 0 1px #b8ccad}
+#routeChoice button[aria-pressed=true]:hover{color:#fff3d6}
+#routeChoice button b::before{content:'○';margin-right:5px}
+#routeChoice button[aria-pressed=true] b::before{content:'✓'}
+#routeChoice button small,#sideReward{font-size:11px;line-height:1.3}
+#sideReward{font-weight:700;color:#735221}
+#routeChoice [aria-pressed=true] #sideReward{color:#ffe0a5}
+.cell.clock-space{color:#ffe0a5;font:700 12px var(--mono)}
+.cell.clock-space.locked{border:1px dashed #d8be7a}
+#routeReward{
+  margin:0 0 6px;padding:5px 9px;text-align:center;background:#346157;color:#fff0bf;
+  border-radius:5px;font-weight:700;font-size:13px;
+}
+@media (max-width:390px){#routeChoice button{padding-inline:6px}#routeChoice button b{font-size:14px}}

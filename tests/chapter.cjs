@@ -268,6 +268,67 @@ test('Both ward supports appear in the first district and can be bought into a w
 });
 
 const WatchTrial=vm.runInNewContext(source+'\n'+fs.readFileSync(path.join(__dirname,'..','watch-trial.js'),'utf8')+'\n;WatchTrial');
+function seventhRound(){
+  const s=R.fresh(1,2);
+  s.items=[
+    item(1,'slash',0,1),item(2,'fire',0,0),item(3,'shield',1,1),item(4,'fork',2,0)
+  ];
+  return s;
+}
+test('Round seven previews share the shop and gear, then both routes return to the same boss',()=>{
+  for(const [route,name,hp] of [['gate','鳴鐘像',20],['side','修鐘側道',16]]){
+    const s=seventhRound();
+    assert.equal(R.encounter(s).name,'鳴鐘像');
+    const shop=s.shop,items=s.items;
+    s.shop[0].pinned=true;
+    assert.ok(R.selectRoute(s,route));assert.equal(R.encounter(s).name,name);
+    assert.equal(s.shop,shop);assert.equal(s.items,items);assert.equal(s.gold,8);
+    const checkpoint=JSON.parse(JSON.stringify(s));
+    assert.equal(R.encounter(checkpoint).name,name);
+    s.phase='battle';
+    assert.equal(R.selectRoute(s,'side'),false);
+    const battle=until(s);
+    assert.ok(battle.won);assert.equal(battle.hp,hp);
+    R.total(s,battle.won,battle.hp);
+    assert.equal(R.encounter(s).name,'守鐘人');assert.equal(s.route,undefined);
+    assert.equal(s.gold,13);assert.equal(s.hp,hp+6);assert.equal(s.shop[0],shop[0]);
+  }
+});
+test('Side route rewards D1 once and joins the permanent board, with a one-star alternative',()=>{
+  for(const alreadyOpen of [false,true]){
+    const s=seventhRound(),j=J.restore(s);
+    if(alreadyOpen){J.unlockBoard(j);J.unlockBoard(j);}
+    const stars=j.stars;
+    assert.ok(R.selectRoute(s,'side'));
+    assert.equal(J.clearClockPass(j,s),null);
+    s.phase='battle';
+    const won=until(s).won;
+    assert.ok(won);assert.equal(J.clearClockPass(j,s),alreadyOpen?'stars':'cell');
+    R.total(s,won,16);J.applyBoard(s,j);
+    assert.ok(s.open.includes(R.clockPassCell));
+    s.journal=j;
+    const restored=J.restore(JSON.parse(JSON.stringify(s)));
+    const nextRun=R.fresh();
+    J.applyBoard(nextRun,restored);
+    assert.ok(nextRun.open.includes(R.clockPassCell));
+    assert.equal(restored.stars,stars+(alreadyOpen?1:0));
+    assert.equal(J.clockPassReward(restored),null);
+    const replay=seventhRound();
+    R.selectRoute(replay,'side');replay.phase='battle';
+    assert.equal(J.clearClockPass(restored,replay),null);
+    if(!alreadyOpen){
+      J.unlockBoard(restored);
+      assert.equal(J.nextBoard(restored).cost,4);
+      assert.equal(J.nextBoard(restored).cells.length,3);
+    }
+  }
+  const isolated=seventhRound(),j=J.restore(isolated);
+  isolated.phase='battle';
+  assert.equal(J.clearClockPass(j,isolated),null);
+  isolated.route='side';isolated.watchTrial=true;
+  assert.equal(J.clearClockPass(j,isolated),null);
+  assert.equal(R.encounter(isolated).name,'鳴鐘像');
+});
 test('Sixth shop sells Watch for 3 gold in slot four and honors a pinned offer',()=>{
   const shop=pinned=>{
     const r=R.fresh();r.region=1;r.phase='battle';r.shop[3].pinned=pinned;

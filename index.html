@@ -7,18 +7,18 @@
   <title>裂印 · 苔門地窟</title>
   <link rel="icon" href="data:,">
   <link rel="stylesheet" href="style.css?v=9">
-  <link rel="stylesheet" href="field.css?v=11">
-  <script defer src="rules.js?v=11"></script>
+  <link rel="stylesheet" href="field.css?v=12">
+  <script defer src="rules.js?v=12"></script>
   <script defer src="battle.js?v=11"></script>
   <script defer src="vendor/matter-0.20.0.min.js"></script>
   <script defer src="reserve.js?v=9"></script>
   <script defer src="combat-fx.js?v=10"></script>
-  <script defer src="journal.js?v=10"></script>
+  <script defer src="journal.js?v=12"></script>
   <script defer src="field-art.js?v=8"></script>
   <script defer src="hub.js?v=10"></script>
   <script defer src="fusion-lines.js?v=9"></script>
   <script defer src="watch-trial.js?v=11"></script>
-  <script defer src="game.js?v=11"></script>
+  <script defer src="game.js?v=12"></script>
 </head>
 <body><div id="stage"><main id="app" class="on-home">
   <section id="home" aria-label="冒險營地">
@@ -50,6 +50,10 @@
     <header><h2>敵方招式</h2><span>出手倒數</span></header><div class="hostile-tray"><div class="intent-mat"><div id="enemyLanes"></div></div><button id="enemyInfo" aria-label="查看敵方陣容">敵情<b id="foeCount"></b></button></div>
   </section>
   <section id="arena" aria-label="對戰場地">
+    <div id="routeChoice" role="group" aria-label="第七戰路線" hidden>
+      <button id="gateRoute" data-route="gate" aria-pressed="true"><b>鐘樓正門</b><small></small></button>
+      <button id="sideRoute" data-route="side" aria-pressed="false"><b>修鐘側道</b><small></small><span id="sideReward"></span></button>
+    </div>
     <div class="matchup">
       <div class="unit player">
         <button id="hero" aria-label="點選冒險者開合符印冊"><span class="pawn knight" aria-hidden="true"><canvas data-art="hero"></canvas></span><strong>冒險者</strong></button>
@@ -98,6 +102,7 @@
     <div class="report-panel"><header><small id="reportRound"></small><h2 id="reportTitle"></h2><span id="reportTime"></span></header>
       <div class="report-scene"><div id="reportPawn" aria-hidden="true"></div><div id="reportRoute" aria-label="本區進度"></div></div>
       <dl class="defense-summary" aria-label="本場承傷"><div><dt>護盾吸收</dt><dd id="absorbedTotal"></dd></div><div><dt>生命損失</dt><dd id="lostTotal"></dd></div><div><dt>實際回血</dt><dd id="healTotal"></dd></div></dl>
+      <p id="routeReward" hidden></p>
       <div id="reportTabs" class="folio-tabs"></div><div id="reportRows"></div><footer id="reportFoot"></footer>
     </div>
   </section>
