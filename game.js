@@ -2,12 +2,22 @@
 (()=>{
 const $=id=>document.getElementById(id);
 const {defs,ranks,geometry,encounters}=Rift;
-const trialEntry=new URLSearchParams(location.search).get('trial');
+const params=new URLSearchParams(location.search);
+const debugMode=params.get('debug')==='1';
+const totalRounds=Rift.regions.length*4;
+const requestedRound=Number(params.get('round'));
+const debugRound=Number.isInteger(requestedRound)&&requestedRound>=1&&requestedRound<=totalRounds?requestedRound:1;
+const trialEntry=debugMode?null:params.get('trial');
 const sidePathDemo=trialEntry==='side-path';
 const openingDemo=trialEntry==='opening';
 const gateDemo=trialEntry==='gate';
-const saveKey='rift-seal.chapter-one.v1'+(sidePathDemo?'.side-path':openingDemo?'.opening':gateDemo?'.gate':'');
+const savePrefix='rift-seal.chapter-one.v1';
+const saveSuffixes={'':'主線冒險','.opening':'首兩戰試玩','.gate':'第三、四戰試玩','.side-path':'修鐘側道試玩'};
+const saveSuffix=sidePathDemo?'.side-path':openingDemo?'.opening':gateDemo?'.gate':'';
+const saveKey=savePrefix+saveSuffix;
+const saveName=saveSuffixes[saveSuffix];
 function freshRun(){
+  if(debugMode)return Rift.debugStart(debugRound);
   if(gateDemo)return Rift.gateStart();
   if(!sidePathDemo)return Rift.guidedStart();
   const s=Rift.fresh(1,2);
@@ -18,6 +28,7 @@ function freshRun(){
   return s;
 }
 function load(){
+  if(debugMode)return null;
   try{
     const s=JSON.parse(localStorage.getItem(saveKey));
     if(s&&['shop','expand','won','lost'].includes(s.phase)&&Rift.region(s)&&encounters[s.level]&&Array.isArray(s.items)&&s.items.every(i=>defs[i.id])){
@@ -69,7 +80,10 @@ function setBook(open){
   if(!open){$('schedule').open=false;sel=null;inspectOpen=false;threads.clear();renderInspector();}
   if(reopening&&!dragging)refreshThreads();
 }
-function persist(snapshot){try{localStorage.setItem(saveKey,JSON.stringify(snapshot));}catch{}}
+function persist(snapshot){
+  if(debugMode)return;
+  try{localStorage.setItem(saveKey,JSON.stringify(snapshot));}catch{}
+}
 function save(){
   if(suspended||run.phase==='battle')return;
   run.started=hasRun;persist(run);
@@ -1092,7 +1106,7 @@ function render(){
   if(foeArt.dataset.foe!==String(artIndex)){
     foeArt.dataset.foe=artIndex;FieldArt.refresh($('arena'));
   }
-  $('routeCount').textContent=roundNumber()+' / 12';
+  $('routeCount').textContent=roundNumber()+' / '+totalRounds+(debugMode?' · 除錯':'');
   $('atlas').hidden=!!battle;$('wallet').hidden=!!battle||Rift.opening(run);
   syncVitals();
   $('gold').textContent=run.gold;
@@ -1136,7 +1150,7 @@ function newRun(){
   effects.clear();
   hasRun=true;onHome=false;$('home').hidden=true;$('app').classList.remove('on-home');
   run=freshRun();run.journal=journal;Journal.equip(run,journal);battle=null;paused=false;practice=false;speed=1;sel=null;accum=0;
-  dismiss();setBook(true);commit(sidePathDemo?'已返回第七戰，可重新選路。':gateDemo?'已返回第三戰的符印攤。':'地窟蝠群正在逼近。');
+  dismiss();setBook(true);commit(debugMode?'已重開測試關卡。':sidePathDemo?'已返回第七戰，可重新選路。':gateDemo?'已返回第三戰的符印攤。':'地窟蝠群正在逼近。');
   $('action').focus({preventScroll:true});
 }
 function goHome(){
@@ -1239,7 +1253,7 @@ $('homePlay').onclick=enterGame;
 $('homeTrial').onclick=openWatchTrial;
 $('homeRanger').onclick=openRangerTrial;
 $('homeNew').onclick=restartPrompt;
-$('homeHelp').onclick=openHelp;
+$('homeMenu').onclick=openMenu;
 $('reserveDrop').onclick=()=>{
   if(inShop()&&selection())place(null,null);
   else if(inShop())info('將符印拖入這裡，或先點符印再點此處。');
@@ -1321,6 +1335,7 @@ $('refresh').onclick=()=>{if(Rift.roll(run)){sel=null;commit('已刷新商店，
 $('speed').onclick=()=>{speed=speed===1?2:speed===2?4:1;render();};
 $('logButton').onclick=()=>{if(battle)showDialog('完整戰鬥紀錄','<div class="event-list">'+battle.log.map(row=>'<div><time>'+(row.t/10).toFixed(1)+' s</time>'+row.text+'</div>').join('')+'</div>');};
 function restartPrompt(){
+  if(debugMode){resetProgressPrompt();return;}
   const description=sidePathDemo?'返回第七戰的試玩起點，沿用此試玩存檔已解鎖的背包格。':gateDemo?'返回第三戰商店，帶著起手技能和 14 金重新試配。':'將帶著輕斬、火矢、分岔和 4 金重回蝠群前，沿用已解鎖的背包格。';
   showDialog('重新開始挑戰','<p>'+description+'</p><button id="confirmRestart" class="primary">重新開始</button>');
   $('confirmRestart').onclick=newRun;
@@ -1339,18 +1354,90 @@ document.addEventListener('pointerdown',ev=>{
 });
 $('hero').onclick=()=>setBook(!bookOpen);
 $('heroVitals').onclick=heroVitals;
-$('menu').onclick=()=>{
-  if(run.watchTrial||run.rangerTrial){
-    showDialog(run.rangerTrial?'留步試演':'候勢試演','<button id="leaveTrial">返回配置，重新試演</button>');
-    $('leaveTrial').onclick=finishSideBattle;return;
-  }
+function returnFromDebug(){
+  const url=new URL(location.href);
+  url.searchParams.delete('debug');url.searchParams.delete('round');
+  location.assign(url);
+}
+function openMenu(){
+  showDialog('遊戲選單','<div class="menu-options"></div>');
+  const actions=$('dialogBody').firstElementChild;
   if(suspended){
-    showDialog('地下城選單','<p>離開後可重新挑戰本層。</p><button id="leaveDungeon">離開地下城</button>');
-    $('leaveDungeon').onclick=finishSideBattle;return;
+    const trial=run.watchTrial||run.rangerTrial;
+    add(trial?'leaveTrial':'leaveDungeon',trial?'返回試演配置':'離開地下城',finishSideBattle);
+  }else{
+    add('menuAtlas','符印圖鑑',()=>catalog());
+    add('help','操作說明',openHelp);
+    if(!onHome)add('menuHome','返回首頁',goHome);
+    if(hasRun&&!debugMode)add('restart','重新開始挑戰',restartPrompt);
   }
-  showDialog('遊戲選單','<div class="menu-options"><button id="menuAtlas">符印圖鑑</button><button id="help">操作說明</button><button id="menuHome">返回首頁</button><button id="restart">重新開始挑戰</button></div>');
-  $('menuHome').onclick=goHome;$('menuAtlas').onclick=()=>catalog();$('help').onclick=openHelp;$('restart').onclick=restartPrompt;
-};
+  add('debugPanel','除錯面板',openDebugPanel);
+  add('resetProgress','重設遊戲進度',resetProgressPrompt);
+  if(debugMode)add('exitDebug','離開除錯模式',returnFromDebug);
+  function add(id,label,fn){
+    const control=button(label,fn);control.id=id;actions.append(control);
+  }
+}
+function openDebugPanel(){
+  showDialog('除錯面板',DebugPanel.markup(roundNumber(),debugMode),'debug');
+  const panel=$('dialogBody');
+  const storage=debugMode?'除錯模式 · 僅保留在本頁':run.watchTrial||run.rangerTrial?'單次試演':
+    saveName+' · '+(load()?'有本機存檔':'尚無本機存檔');
+  const update=()=>DebugPanel.update(panel,{run,battle,storage,onHome,debug:debugMode,practice});
+  $('debugJump').onclick=()=>{
+    const url=new URL(location.href);
+    url.searchParams.set('debug','1');url.searchParams.set('round',$('debugRound').value);
+    if(debugMode)location.assign(url);
+    else window.open(url.href,'_blank','noopener');
+  };
+  if(debugMode){
+    $('debugGold').onclick=()=>{if(inShop()){run.gold+=10;commit();update();}};
+    $('debugRefill').onclick=()=>{
+      if(!inShop())return;
+      run.hp=run.maxHP||30;run.energy=5;
+      commit();update();
+    };
+    $('debugStep').onclick=()=>{
+      if(!battle||battle.done||onHome)return;
+      paused=true;advanceBattle(1);update();
+      if(battle.done)$('close').focus();
+    };
+  }
+  update();
+}
+function resetProgressPrompt(){
+  const trial=run.watchTrial?'watch':run.rangerTrial?'ranger':null;
+  const current=debugMode?'目前除錯場景':trial==='watch'?'候勢試演':trial==='ranger'?'留步試演':saveName;
+  showDialog('重設遊戲進度','<p>選擇要重設的進度。</p><div class="menu-options">'+
+    '<button id="resetCurrent">重設'+current+'</button>'+
+    (debugMode?'':'<button id="resetAll" class="danger">重設本機全部《裂印》存檔</button>')+'</div>','reset');
+  $('resetCurrent').onclick=()=>confirmProgressReset(current,debugMode||trial?[]:[saveKey],trial);
+  if($('resetAll'))$('resetAll').onclick=()=>confirmProgressReset('本機全部《裂印》存檔',Object.keys(saveSuffixes).map(suffix=>savePrefix+suffix));
+}
+function confirmProgressReset(label,keys,trial){
+  const detail=keys.length?'此操作會清除所選存檔的冒險進度、星砂、訓練、地城紀錄及已解鎖格位，且無法復原。':'目前的測試進度將清空，並返回此入口的起點。';
+  showDialog('確認重設 · '+label,'<p>'+detail+'</p><div class="reset-actions"><button id="cancelProgressReset">取消</button>'+
+    '<button id="confirmProgressReset" class="danger">確認重設</button></div><p id="resetError" role="alert" hidden></p>','reset');
+  $('cancelProgressReset').onclick=dismiss;
+  $('confirmProgressReset').onclick=()=>{
+    try{
+      for(const key of keys)localStorage.removeItem(key);
+      if(trial&&trialEntry!==trial){
+        const url=new URL(location.href);url.searchParams.set('trial',trial);location.replace(url);
+      }else location.reload();
+    }catch{
+      $('resetError').textContent='瀏覽器未能清除存檔。請檢查此網站的儲存權限後再試。';
+      $('resetError').hidden=false;
+    }
+  };
+  $('cancelProgressReset').focus({preventScroll:true});
+}
+$('menu').onclick=openMenu;
+$('reportDebug').hidden=!debugMode;
+$('reportDebug').onclick=openDebugPanel;
+addEventListener('storage',event=>{
+  if(!debugMode&&event.key===saveKey&&event.oldValue!==null&&event.newValue===null&&event.storageArea===localStorage)location.reload();
+});
 document.addEventListener('keydown',e=>{
   if(modal&&e.key==='Tab'){
     const controls=Array.from($('overlay').querySelectorAll('button:not(:disabled), select:not(:disabled), a[href]')).filter(n=>n.getClientRects().length);
@@ -1382,6 +1469,7 @@ goHome();
 if(trialEntry==='watch')openWatchTrial();
 if(trialEntry==='ranger')openRangerTrial();
 if(sidePathDemo||openingDemo||gateDemo)enterGame();
+if(debugMode)enterGame();
 function advanceBattle(ticks){
   for(let n=0;n<ticks&&!battle.done;n++)battle.step();
   if(battle.done){

@@ -7,8 +7,8 @@
   <title>裂印 · 苔門地窟</title>
   <link rel="icon" href="data:,">
   <link rel="stylesheet" href="style.css?v=9">
-  <link rel="stylesheet" href="field.css?v=15">
-  <script defer src="rules.js?v=15"></script>
+  <link rel="stylesheet" href="field.css?v=16">
+  <script defer src="rules.js?v=16"></script>
   <script defer src="battle.js?v=15"></script>
   <script defer src="opening.js?v=1"></script>
   <script defer src="forge-study.js?v=1"></script>
@@ -21,13 +21,14 @@
   <script defer src="fusion-lines.js?v=9"></script>
   <script defer src="watch-trial.js?v=11"></script>
   <script defer src="ranger-trial.js?v=13"></script>
-  <script defer src="game.js?v=15"></script>
+  <script defer src="debug-panel.js?v=1"></script>
+  <script defer src="game.js?v=16"></script>
 </head>
 <body><div id="stage"><main id="app" class="on-home">
   <section id="home" aria-label="冒險營地">
     <header class="camp-head">
       <div class="camp-brand"><canvas data-art="compass" aria-hidden="true"></canvas><b>裂印</b></div>
-      <div class="camp-resources"><button id="homeTrial">候勢試演</button><button id="homeRanger">留步試演</button><span title="成長訓練與地下城獎勵"><canvas data-art="star" aria-hidden="true"></canvas>星砂 <b id="campStars">8</b></span><button id="homeHelp" aria-label="玩法說明">?</button></div>
+      <div class="camp-resources"><button id="homeTrial">候勢試演</button><button id="homeRanger">留步試演</button><span title="成長訓練與地下城獎勵"><canvas data-art="star" aria-hidden="true"></canvas>星砂 <b id="campStars">8</b></span><button id="homeMenu" aria-label="遊戲選單">⚙</button></div>
     </header>
     <div class="camp-main" id="campMain">
       <section id="adventurePage" class="expedition" aria-labelledby="homeTitle">
@@ -114,7 +115,7 @@
       <dl class="defense-summary" aria-label="本場承傷"><div><dt>護盾吸收</dt><dd id="absorbedTotal"></dd></div><div><dt>生命損失</dt><dd id="lostTotal"></dd></div><div><dt>實際回血</dt><dd id="healTotal"></dd></div></dl>
       <p id="routeReward" hidden></p>
       <p id="rangerSummary" hidden></p>
-      <div id="reportTabs" class="folio-tabs"></div><div id="reportRows"></div><footer id="reportFoot"><button id="endBossRun" hidden>結束冒險</button></footer>
+      <div id="reportTabs" class="folio-tabs"></div><div id="reportRows"></div><footer id="reportFoot"><button id="endBossRun" hidden>結束冒險</button><button id="reportDebug" hidden>除錯</button></footer>
     </div>
   </section>
   <div id="thread" hidden aria-hidden="true"></div><p id="status" role="status"></p><div id="carry" hidden aria-hidden="true"><div id="carriedTiles"></div></div>

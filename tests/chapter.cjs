@@ -18,6 +18,18 @@ function until(s,time=700){
   while(b.tick<time&&!b.done)b.step();
   return b;
 }
+test('Debug encounters use the main route order and legal starting boards',()=>{
+  for(let round=1;round<=12;round++){
+    const s=R.debugStart(round);
+    assert.equal(s.region*4+s.level+1,round);
+    assert.equal(R.encounter(s),R.region(s).foes[s.level]);
+    for(const i of s.items.filter(i=>i.x!=null))assert.ok(R.fits(s,i,i.x,i.y,i.rot));
+  }
+  assert.equal(R.debugStart(1).shop.length,0);
+  assert.equal(R.debugStart(3).shop[0].id,'fire');
+  assert.equal(R.debugStart(4).bossEntry.items.length,4);
+  assert.equal(R.currentRoute(R.debugStart(7)).id,'gate');
+});
 test('Shop and owned fusion previews agree with committed positions and actual casts',()=>{
   const s=R.gateStart(),original=JSON.stringify(s),pair=ForgeStudy.firePair(s);
   const {keep,merge,price}=ForgeStudy.compare(s,pair);

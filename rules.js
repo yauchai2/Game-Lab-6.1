@@ -159,6 +159,21 @@ const Rift = (() => {
   function gateStart(){
     return {...guidedStart(),level:2,gold:14,shop:guidedShop(2)};
   }
+  function debugStart(round){
+    const region=Math.floor((round-1)/4),level=(round-1)%4;
+    const s=guidedStart();
+    s.region=region;s.level=level;
+    if(round===2)s.gold=9;
+    if(round>=3){s.gold=14;s.shop=region===0?guidedShop(level):page(level,region);}
+    if(round>=4){
+      const rank=region===0?0:region+1;
+      s.items[0].rank=rank;
+      s.items[1].rank=rank;
+      s.items.push({uid:s.nextId++,id:region===0?'fire':'shield',rank,rot:0,x:1,y:1,resale:1,locked:false});
+    }
+    rememberBossShop(s);
+    return s;
+  }
   function rememberBossShop(s){
     if((s.region??0)!==0||s.level!==3||s.phase!=='shop'||s.challenge||s.rangerTrial||s.watchTrial||s.bossEntry)return;
     const {hp,maxHP,gold,energy,items,shop,nextId,open}=s;
@@ -301,5 +316,5 @@ const Rift = (() => {
     s.phase='shop';
     return true;
   }
-  return {defs,dirs,ranks,pets,strength,shieldLimit,openingShield,wardCast,relayDelay,prices,rollOdds,recipes,formulas,accepts,encounters,regions,region,encounter,routes,currentRoute,selectRoute,clockPassCell,delve,key,fresh,guidedStart,gateStart,opening,gateRound,rememberBossShop,retryBoss,geometry,occupies,canLeaveStep,fits,locate,buy,roll,combinations,fusionPosition,merge,shopPairs,buyMerged,links,adjacent,reserveLimit,reserveCount,starterCells,total};
+  return {defs,dirs,ranks,pets,strength,shieldLimit,openingShield,wardCast,relayDelay,prices,rollOdds,recipes,formulas,accepts,encounters,regions,region,encounter,routes,currentRoute,selectRoute,clockPassCell,delve,key,fresh,guidedStart,gateStart,debugStart,opening,gateRound,rememberBossShop,retryBoss,geometry,occupies,canLeaveStep,fits,locate,buy,roll,combinations,fusionPosition,merge,shopPairs,buyMerged,links,adjacent,reserveLimit,reserveCount,starterCells,total};
 })();

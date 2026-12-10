@@ -353,6 +353,31 @@ body,html,#stage{background:#243e4b}
 .cell[data-study]{outline:3px solid #f6bf7b;outline-offset:-4px}
 .cell[data-study]:after{content:attr(data-study);position:absolute;inset:auto 2px 2px auto;height:auto;width:auto;background:#523e29;color:#fff6d8;padding:1px 3px;border-radius:2px;font:700 10px sans-serif}
 .cell[data-study="騰空"]{outline:2px dashed #e6dec2}
+#homeMenu{color:#25454b;background:#f8ebcd;border-color:#aeb99e;border-radius:6px;min-width:36px;min-height:36px;padding:3px 7px}
+#homeMenu:hover:not(:disabled){color:#173940}
+#overlay:is([data-page=debug],[data-page=reset]) .dialog{width:min(480px,100%)}
+#debugSave{font-size:13px;color:#d8dfcc}
+#debugStats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;margin:0 0 12px}
+#debugStats>div{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:baseline;gap:8px;border:1px solid #4f726d;background:#29474e;padding:6px 7px}
+#debugStats>div:first-child{grid-column:1/-1}
+#debugStats dt{font-size:12px;color:#c7d5c4}
+#debugStats dd{margin:0;text-align:right;font-weight:750;overflow-wrap:anywhere}
+#debugTiming,#debugEvents{border-block-start:1px solid #4f726d}
+#debugTiming summary,#debugEvents summary{padding:7px 0;font-weight:700}
+#debugTiming ul,#debugEvents ol{margin:0 0 7px;padding-left:20px;font-size:13px}
+#debugTiming li,#debugEvents li{padding:2px 0}
+#debugTiming li span{display:block;color:#d1dfc5}
+.debug-scene{display:grid;gap:4px;padding-top:9px;border-top:1px solid #4f726d}
+.debug-scene>label{font-size:13px;color:#d8dfcc}
+.debug-scene>div{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px}
+.debug-scene select{width:100%;min-width:0;font:inherit;color:#fff0cd;background:#234652;border:1px solid #78978b;border-radius:4px;padding:6px}
+.debug-actions,.reset-actions{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.reset-actions{justify-content:flex-end}
+.dialog .danger{background:#754134;border-color:#c1886d;color:#fff0dc}
+#resetError{font-size:13px;color:#ffe0c6}
+#reportDebug{order:1}
+.compact #debugStats dd{font-size:13px}
+.compact #debugTiming summary,.compact #debugEvents summary,.compact .debug-scene select{min-height:40px}
 @media(orientation:portrait){
   .compact #overlay[data-page=placement]{place-items:end center;padding:4px 10px}
   .compact #overlay[data-page=placement] .dialog{width:100%;max-height:30dvh;overflow:auto}
