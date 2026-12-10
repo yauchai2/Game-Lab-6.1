@@ -38,6 +38,14 @@ const Rift = (() => {
     turn:gem('倒戈','倒',['##'],'打斷',[0,0,0],2,'將一次被打斷的單體攻擊轉向鄰敵，每戰一次。')
   };
   const recipes = [['fire','fissure','lava'],['fire','bash','fist'],['frost','shield','mirror']];
+  const formulas = recipes.map(([a,b,id])=>({id,rank:4,inputs:[a,b],tier:1,legend:true}));
+  for(const [id,skill] of Object.entries(defs)){
+    if(skill.gem)continue;
+    for(let tier=skill.min;tier<3;tier++)formulas.push({id,rank:tier+1,inputs:[id,id],tier,legend:false});
+  }
+  function accepts(formula,id,item){
+    return item.id===id&&(formula.legend?item.rank>=formula.tier:item.rank===formula.tier);
+  }
   const pages = [['fire','shield','fork','fissure'],['fire','bash','quake','early'],['frost','shield','trap','interrupt'],['echo','turn','dodge','focus']];
   const encounters = [
     {name:'晶甲蟲',hint:'甲殼撞擊',units:[['晶甲蟲',1,16,26,32,3]]},
@@ -129,11 +137,11 @@ const Rift = (() => {
     for(let n=0;n<s.items.length;n++) for(const b of s.items.slice(n+1)) {
       const a=s.items[n];
       if(a.locked||b.locked||defs[a.id].gem||defs[b.id].gem) continue;
-      if(a.id===b.id&&a.rank===b.rank&&a.rank<3) list.push({a,b,id:a.id,rank:a.rank+1});
-      else if(a.rank>=1&&b.rank>=1) {
-        const r=recipes.find(([u,v])=>(a.id===u&&b.id===v)||(a.id===v&&b.id===u));
-        if(r) list.push({a,b,id:r[2],rank:4});
-      }
+      const f=formulas.find(f=>{
+        const [u,v]=f.inputs;
+        return (accepts(f,u,a)&&accepts(f,v,b))||(accepts(f,u,b)&&accepts(f,v,a));
+      });
+      if(f)list.push({a,b,id:f.id,rank:f.rank});
     }
     return list;
   }
@@ -205,5 +213,5 @@ const Rift = (() => {
     s.phase=s.expansion?'expand':'shop';
     return true;
   }
-  return {defs,dirs,ranks,prices,rollOdds,recipes,encounters,regions,region,encounter,delve,key,fresh,geometry,occupies,fits,locate,buy,roll,combinations,merge,shopPairs,buyMerged,links,expand,total};
+  return {defs,dirs,ranks,prices,rollOdds,recipes,formulas,accepts,encounters,regions,region,encounter,delve,key,fresh,geometry,occupies,fits,locate,buy,roll,combinations,merge,shopPairs,buyMerged,links,expand,total};
 })();

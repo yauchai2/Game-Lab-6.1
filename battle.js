@@ -1,6 +1,7 @@
 'use strict';
 class Battle {
-  constructor(run) {
+  constructor(run,onEffect=null) {
+    this.onEffect=onEffect;
     this.tick=0;this.hp=run.hp;this.block=0;this.dodge=null;this.mirrors=[];this.waves=[];this.traps=[];
     this.log=[];this.done=false;this.won=false;
     this.enemies=Rift.encounter(run).units.map(([name,pos,hp,first,cd,hit,start,wind,period,heavy])=>({
@@ -21,6 +22,9 @@ class Battle {
     }).sort((a,b)=>a.anchor-b.anchor);
   }
   record(text){this.log.push({t:this.tick,text});}
+  effect(kind,target,details={}){
+    this.onEffect?.({tick:this.tick,kind,target,...details});
+  }
   target(interrupt=false) {
     const alive=this.enemies.filter(e=>e.hp>0);
     return (interrupt&&alive.find(e=>e.charge!==null&&e.redirect===null))||alive[0];
@@ -36,10 +40,12 @@ class Battle {
     this.energy--;this.tally('苔燈靈','casts',1);
     this.record('苔燈靈 · 護身');this.shield(4,'苔燈靈');return true;
   }
-  harm(e,n,label,source) {
+  harm(e,n,label,source,kind=source?.id,origin='hero') {
     if(!e||e.hp<=0)return;
-    this.tally(source??label,'damage',Math.min(e.hp,n));
-    e.hp=Math.max(0,e.hp-n);this.record(label+' → '+e.name+' −'+n);
+    const damage=Math.min(e.hp,n);
+    this.tally(source??label,'damage',damage);
+    e.hp-=damage;this.record(label+' → '+e.name+' −'+damage);
+    this.effect(kind,e.pos,{origin,damage});
   }
   freeze(e){if(e.hp>0){e.ice=Math.min(3,e.ice+1);e.thaw=this.tick+30;}}
   stop(e,s,redirect) {
@@ -48,11 +54,15 @@ class Battle {
     if(redirect&&!s.spent&&neighbor) {
       e.redirect=neighbor;e.redirectSkill=s;s.spent=true;this.record('倒戈 · '+e.name+' 轉向 '+neighbor.name);
     }else{
-      e.charge=null;e.cool=e.period*10;this.record('打斷 · '+e.name);
+      e.charge=null;e.cool=e.period*10;this.record('打斷 · '+e.name);this.effect('interrupt',e.pos);
     }
     return true;
   }
-  shield(n,source){this.tally(source,'guard',Math.min(15-this.block,n));this.block=Math.min(15,this.block+n);this.record('格擋 +'+n);}
+  shield(n,source){
+    const guard=Math.min(15-this.block,n);
+    this.tally(source,'guard',guard);this.block+=guard;this.record('格擋 +'+guard);
+    if(guard)this.effect('guard','hero',{guard});
+  }
   cast(s) {
     const d=Rift.defs[s.id],val=d.values[s.rank],has=id=>s.gems.includes(id);
     const e=this.target(['bash','fist'].includes(s.id));
@@ -68,7 +78,7 @@ class Battle {
       case 'fire':case 'frost':
         if(has('trap')) {
           this.traps=this.traps.filter(v=>v.s.uid!==s.uid);
-          this.traps.push({s,e,n:val+2,until:this.tick+30});this.record(d.name+' · 設下伏擊');
+          this.traps.push({s,e,n:val+2,until:this.tick+30});this.record(d.name+' · 設下伏擊');this.effect('set-trap',e.pos);
         }else{
           const targets=has('fork')?[e,...this.neighbors(e).slice(0,1)]:[e];
           for(const j of targets){this.harm(j,has('fork')?Math.round(val*.6):val,d.name,s);if(s.id==='frost')this.freeze(j);}
@@ -87,20 +97,22 @@ class Battle {
       default:this.harm(e,val,d.name,s);
     }
   }
-  attack(e,n,redirect) {
+  attack(e,n,redirect,heavy=false) {
     if(e.hp<=0||this.hp<=0)return;
     for(const trap of this.traps.filter(t=>t.e===e)) {
       if(e.hp<=0)break;
       this.traps=this.traps.filter(t=>t!==trap);
-      this.harm(e,trap.n,'伏擊',trap.s);if(trap.s.id==='frost')this.freeze(e);
+      this.harm(e,trap.n,'伏擊',trap.s,'trap','ground');if(trap.s.id==='frost')this.freeze(e);
     }
     if(e.hp<=0)return;
-    if(redirect){this.harm(redirect,n,'倒戈',e.redirectSkill);return;}
+    if(redirect){this.harm(redirect,n,'倒戈',e.redirectSkill,'redirect',e.pos);return;}
     const damage=Math.max(0,n-(this.dodge?.value||0));
     this.dodge=null;
     const absorbed=Math.min(this.block,damage);
-    this.block-=absorbed;this.hp=Math.max(0,this.hp-damage+absorbed);
-    this.record(e.name+' → 英雄 −'+(damage-absorbed)+(absorbed?'（格擋 '+absorbed+'）':''));
+    const lost=Math.min(this.hp,damage-absorbed);
+    this.block-=absorbed;this.hp-=lost;
+    this.record(e.name+' → 英雄 −'+lost+(absorbed?'（格擋 '+absorbed+'）':''));
+    this.effect(heavy?'heavy':'enemy','hero',{origin:e.pos,damage:lost,absorbed,evaded:n-damage});
     if(absorbed&&this.hp>0) {
       const mirrors=this.mirrors;this.mirrors=[];
       for(const {s} of mirrors) {
@@ -120,7 +132,7 @@ class Battle {
     for(const w of this.waves.filter(w=>w.at===t)) {
       const area=w.s.gems.includes('quake');
       const targets=area?[w.e,...this.neighbors(w.e)]:[w.e];
-      for(const j of targets)this.harm(j,area?2:4,'裂口餘波',w.s);
+      for(const j of targets)this.harm(j,area?2:4,'裂口餘波',w.s,'wave','ground');
       if(w.s.gems.includes('interrupt')&&!w.s.spent)
         w.s.spent=targets.some(e=>this.stop(e,w.s,false));
     }
@@ -130,12 +142,13 @@ class Battle {
       if(e.hp<=0||this.hp<=0)continue;
       if(e.remaining<=0){this.attack(e,e.hit,null);e.remaining=e.cd*10;}
       if(e.hp<=0||this.hp<=0)continue;
-      if(e.charge===t){this.attack(e,e.heavy,e.redirect);e.charge=null;e.redirect=null;e.cool=e.period*10;}
+      if(e.charge===t){this.attack(e,e.heavy,e.redirect,true);e.charge=null;e.redirect=null;e.cool=e.period*10;}
       else if(e.cool<=0&&e.charge===null){e.charge=t+e.wind;this.record(e.name+' · 開始蓄力');}
     }
     if(t>450&&t%10===0&&this.target()&&this.hp>0){
-      const fatigue=(t-450)/10;this.hp=Math.max(0,this.hp-fatigue);
-      for(const e of this.enemies)this.harm(e,fatigue,'疲勞');
+      const fatigue=(t-450)/10,lost=Math.min(this.hp,fatigue);this.hp-=lost;
+      this.effect('fatigue','hero',{damage:lost});
+      for(const e of this.enemies)this.harm(e,fatigue,'疲勞',null,'fatigue','ground');
     }
     this.done=this.hp<=0||!this.target();this.won=this.done&&this.hp>0;
     if(this.done)this.record(this.won?'戰鬥勝利':'戰鬥失敗');

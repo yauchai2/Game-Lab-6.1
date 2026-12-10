@@ -120,3 +120,45 @@ test('Legacy first-region victory continues across all twelve encounters',()=>{
     if(area<2){assert.equal(s.energy,5);assert.equal(s.phase,'expand');}
   }
 });
+
+test('Every book entry crafts with the displayed ranks and two unlocked materials',()=>{
+  assert.equal(R.formulas.length,25);
+  assert.equal(new Set(R.formulas.map(f=>f.id+'-'+f.rank)).size,25);
+  for(const f of R.formulas){
+    const [a,b]=f.inputs.map((id,n)=>item(n+1,id,null,null,0,f.tier));
+    const s=R.fresh();s.nextId=3;s.items=[a,b];
+    const matching=()=>R.combinations(s).find(c=>c.id===f.id&&c.rank===f.rank);
+    assert.ok(matching());
+    b.locked=true;assert.ok(!matching());b.locked=false;
+    if(f.legend){b.rank=3;assert.ok(matching());b.rank=0;assert.ok(!matching());}
+    else{b.rank=f.tier+1;assert.ok(!matching());}
+    b.rank=f.tier;
+    const out=R.merge(s,a.uid,b.uid);
+    assert.equal(out.id,f.id);assert.equal(out.rank,f.rank);
+    assert.equal(s.items.length,1);
+  }
+});
+
+test('Hit cues report the resolved target, time and actual damage for fork, trap and aftershock',()=>{
+  function capture(s,t){
+    const events=[],b=new Battle(s,e=>events.push(e));
+    while(b.tick<t&&!b.done)b.step();
+    return events;
+  }
+  const shots=capture(preset(1,[item(1,'fire',0,0),item(2,'fork',2,0)]),20);
+  assert.deepEqual(shots.filter(e=>e.kind==='fire').map(e=>[e.tick,e.target,e.damage]),[[20,1,3],[20,0,2]]);
+  const trap=capture(preset(0,[item(1,'fire',0,0),item(2,'trap',2,0)]),26);
+  assert.deepEqual(trap.map(e=>[e.kind,e.tick,e.damage]),[['set-trap',20,undefined],['trap',26,7],['enemy',26,3]]);
+  const lava=capture(preset(0,[item(1,'lava',0,0)]),45);
+  assert.deepEqual(lava.filter(e=>e.target===1).map(e=>[e.kind,e.tick,e.damage]),[['lava',30,5],['wave',45,4]]);
+});
+
+test('The opening guard and a fully defended strike never show phantom HP loss',()=>{
+  const events=[],s=preset(0,[item(1,'focus',0,0),item(2,'dodge',1,0)]);
+  const b=new Battle(s,e=>events.push(e));
+  assert.equal(events[0].kind,'guard');assert.equal(events[0].tick,0);
+  while(b.tick<26)b.step();
+  const hit=events.find(e=>e.kind==='enemy');assert.equal(hit.target,'hero');assert.equal(hit.damage,0);assert.equal(hit.evaded,3);
+  b.attack(b.enemies[0],4,null,true);
+  assert.equal(events.at(-1).absorbed,2);assert.equal(events.at(-1).damage,2);assert.equal(events.at(-1).kind,'heavy');
+});

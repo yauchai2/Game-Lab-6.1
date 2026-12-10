@@ -6,12 +6,13 @@
   <meta name="theme-color" content="#191918">
   <title>裂印 · 苔門地窟</title>
   <link rel="icon" href="data:,">
-  <link rel="stylesheet" href="style.css?v=5">
-  <script defer src="rules.js?v=5"></script>
-  <script defer src="battle.js?v=5"></script>
+  <link rel="stylesheet" href="style.css?v=6">
+  <script defer src="rules.js?v=6"></script>
+  <script defer src="battle.js?v=6"></script>
   <script defer src="vendor/matter-0.20.0.min.js"></script>
-  <script defer src="reserve.js?v=5"></script>
-  <script defer src="game.js?v=5"></script>
+  <script defer src="reserve.js?v=6"></script>
+  <script defer src="combat-fx.js?v=6"></script>
+  <script defer src="game.js?v=6"></script>
 </head>
 <body><div id="stage"><main id="app" class="on-home">
   <section id="home" aria-labelledby="homeTitle">
@@ -43,6 +44,7 @@
         <div class="vitals"><small id="enemyCount"></small><div class="health-track"><i id="enemyFill"></i></div><b id="enemyHP"></b></div>
       </div>
     </div>
+    <div id="combatFx" aria-hidden="true"></div>
     <span id="phaseLabel"></span><div id="lastEvent" hidden></div>
   </section>
   <section id="workbench" class="book" aria-label="符印冊">
@@ -50,7 +52,7 @@
       <button id="ward" aria-label="苔燈靈護身" title="消耗一點靈火獲得格擋"><i aria-hidden="true">◆</i><span id="energy"></span></button>
       <div class="bag-tabs"><button id="stow" title="收起符印冊" aria-label="收起符印冊">符印冊</button><details id="schedule"><summary>時序</summary>
         <div class="schedule-scroll"><h3>技能施放順序</h3><table><thead><tr><th>技能</th><th>首發</th><th>冷卻</th><th id="timingColumn">接通寶石</th></tr></thead><tbody id="scheduleRows"></tbody></table></div>
-      </details><button id="forge" title="合成配方">合成</button></div>
+      </details><button id="forge" title="查閱合成表">合成表</button></div>
       <div id="touchTools" hidden><button id="touchRotate" aria-label="旋轉選取的拼塊">↻ 旋轉</button><button id="touchInspect">詳情</button><button id="touchClear" aria-label="取消選取">取消</button></div>
       <span id="capacity"></span>
     </header>
