@@ -37,7 +37,8 @@ const Rift = (() => {
     interrupt:gem('破勢','破',['#'],'延時餘波',[0,0,0],1,'餘波打斷一名蓄力中的敵人，每戰成功一次。'),
     early:gem('快啟','快',['#'],'延時餘波',[0,0,0],0,'首次施放提前 0.6 秒，後續維持原 CD。'),
     echo:gem('迴響','迴',['#'],'反擊',[0,0,3],0,'反擊改為對攻擊者和相鄰敵人各造成 2 傷害。'),
-    turn:gem('倒戈','倒',['##'],'打斷',[0,0,0],2,'將一次被打斷的單體攻擊轉向鄰敵，每戰一次。')
+    turn:gem('倒戈','倒',['##'],'打斷',[0,0,0],2,'將一次被打斷的單體攻擊轉向鄰敵，每戰一次。'),
+    watch:{...gem('候勢','候',['#'],'打斷',[0,0,3],1,'技能就緒後最多等候 2 秒。敵人蓄力時立即出手，逾時照常施放。下次冷卻由出手時計算。'),fromRegion:1}
   };
   const pets={moss:{name:'苔燈靈',guard:4},cloud:{name:'雲羽靈',guard:5}};
   const shieldLimit=15;
@@ -106,6 +107,7 @@ const Rift = (() => {
     const stock=pages[level].slice();
     if(region===0&&level===2)stock[2]='mend';
     if(region===0&&level===3)stock[1]='relay';
+    if(region===1&&level===1)stock[3]='watch';
     return stock.map(id=>{
       const floor=level===2&&['frost','shield'].includes(id)?1:defs[id].min;
       return offer(id,defs[id].gem?floor:Math.max(floor,region));
@@ -153,7 +155,10 @@ const Rift = (() => {
       if(old?.pinned)return old;
       let p=Math.random()*100;
       const rank=rollOdds(s).findIndex(weight=>(p-=weight)<0);
-      const pool=Object.keys(defs).filter(id=>defs[id].gem?defs[id].min===rank:defs[id].min<=rank);
+      const pool=Object.keys(defs).filter(id=>{
+        const d=defs[id];
+        return (s.region??0)>=(d.fromRegion??0)&&(d.gem?d.min===rank:d.min<=rank);
+      });
       return offer(pool[Math.floor(Math.random()*pool.length)],rank,n===sale);
     });
     s.gold--;return true;

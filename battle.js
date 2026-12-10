@@ -20,7 +20,7 @@ class Battle {
     return run.items.filter(i=>i.x!=null&&!Rift.defs[i.id].gem).map(i=>{
       const gems=connections.get(i.uid).map(g=>g.id);
       const d=Rift.defs[i.id],first=d.first-(gems.includes('early')?6:0);
-      return {...i,anchor:anchor(i),gems,first,next:first,last:-1,spent:false};
+      return {...i,anchor:anchor(i),gems,first,next:first,last:-1,firstCast:null,waitUntil:null,spent:false};
     }).sort((a,b)=>a.anchor-b.anchor);
   }
   record(text){this.log.push({t:this.tick,text});}
@@ -35,7 +35,8 @@ class Battle {
   tally(source,metric,amount){
     const key=source?.uid??source;
     if(!this.stats.has(key))this.stats.set(key,{name:key,damage:0,guard:0,casts:0});
-    this.stats.get(key)[metric]+=amount;
+    const row=this.stats.get(key);
+    row[metric]=(row[metric]??0)+amount;
   }
   lightWard(){
     if(this.done||this.energy<1||this.block>=Rift.shieldLimit)return false;
@@ -57,7 +58,7 @@ class Battle {
     if(redirect&&!s.spent&&neighbor) {
       e.redirect=neighbor;e.redirectSkill=s;s.spent=true;this.record('倒戈 · '+e.name+' 轉向 '+neighbor.name);
     }else{
-      e.charge=null;e.cool=e.period*10;this.record('打斷 · '+e.name);this.effect('interrupt',e.pos);
+      e.charge=null;e.cool=e.period*10;this.tally(s,'interrupts',1);this.record('打斷 · '+e.name);this.effect('interrupt',e.pos);
     }
     return true;
   }
@@ -78,6 +79,15 @@ class Battle {
     const d=Rift.defs[s.id],val=Rift.strength(s.id,s.rank,this.power),has=id=>s.gems.includes(id);
     const e=this.target(['bash','fist'].includes(s.id));
     if(!e)return;
+    if(has('watch')&&(e.charge===null||e.redirect!==null)){
+      if(s.waitUntil===null){
+        s.waitUntil=this.tick+20;
+        this.record(d.name+' · 候勢，等候蓄力');
+      }
+      if(this.tick<s.waitUntil)return;
+      this.record(d.name+' · 候勢期滿');
+    }
+    s.waitUntil=null;s.firstCast??=this.tick;
     this.tally(s,'casts',1);
     s.last=this.tick;s.next=d.cd?this.tick+d.cd:Infinity;
     switch(s.id) {
@@ -160,7 +170,7 @@ class Battle {
     this.waves=this.waves.filter(w=>w.at>t);
     for(const ward of this.wards.filter(w=>w.at===t))this.shield(ward.amount,ward.s);
     this.wards=this.wards.filter(w=>w.at>t);
-    for(const s of this.skills)if(s.next===t)this.cast(s);
+    for(const s of this.skills)if(s.next<=t)this.cast(s);
     for(const e of this.enemies) {
       if(e.hp<=0||this.hp<=0)continue;
       if(e.remaining<=0){this.attack(e,e.hit,null);e.remaining=e.cd*10;}

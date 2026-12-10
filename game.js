@@ -20,6 +20,7 @@ let run=checkpoint||Rift.fresh(), battle=null, sel=null, paused=false, practice=
 const journal=Journal.restore(run);
 run.journal=journal;Journal.applyBoard(run,journal);
 let suspended=null;
+const watchTrial=new WatchTrial();
 let bookOpen=true, gesture=null, suppressClick=false, statusTimer, inspectOpen=false;
 const compactLayout=matchMedia('(max-width: 700px), (max-width: 1100px) and (any-pointer: coarse), (max-width: 1100px) and (orientation: portrait)');
 const inShop=()=>run.phase==='shop';
@@ -198,9 +199,10 @@ function report(){
   $('reportRoute').innerHTML=Rift.region(run).foes.map((foe,n)=>'<span class="'+(n===run.level?'current':n<run.level?'past':'')+'" title="'+foe.name+'">'+(n<run.level?'✓':n===3?'◆':n+1)+'</span>').join('');
 
   $('reportRound').textContent=Rift.region(run).name+'　／　第 '+roundNumber()+' 戰';
-  if(suspended)$('reportRound').textContent=run.challenge.name+' · 第 '+run.challenge.floor+' 層';
+  if(run.challenge)$('reportRound').textContent=run.challenge.name+' · 第 '+run.challenge.floor+' 層';
+  if(run.watchTrial)$('reportRound').textContent='第 '+roundNumber()+' 戰 · 候勢'+(battle.skills.find(s=>s.id==='bash').gems.includes('watch')?'已接上':'已拆下')+' · 餘 '+battle.hp+' 生命';
   $('reportRoute').hidden=!!suspended;
-  $('reportTitle').textContent=battle.won?'封印奪回':'挑戰失利';
+  $('reportTitle').textContent=run.watchTrial?'試演完成':battle.won?'封印奪回':'挑戰失利';
   $('reportTime').textContent=(battle.tick/10).toFixed(1)+' 秒';
   $('absorbedTotal').textContent=battle.defense.absorbed;
   $('lostTotal').textContent=battle.defense.lost;
@@ -624,11 +626,12 @@ function renderBoard(){
       const live=battle?.skills.find(s=>s.uid===i.uid);
       if(leading&&live)cell.dataset.live=i.uid;
       if(leading&&live&&live.next!==Infinity){
-        const start=live.last<0?0:live.last;
-        const pct=Math.min(100,100*(battle.tick-start)/Math.max(1,live.next-start));
-        cell.insertAdjacentHTML('beforeend','<span class="cd-line"><i style="width:'+pct+'%"></i></span>');
+        cell.insertAdjacentHTML('beforeend','<span class="cd-line"><i></i></span>');
       }
-      if(leading&&live)cell.insertAdjacentHTML('beforeend','<span class="cd">'+(live.next===Infinity?'✓':(Math.max(0,live.next-battle.tick)/10).toFixed(1))+'</span>');
+      if(leading&&live){
+        cell.insertAdjacentHTML('beforeend','<span class="cd"></span>');
+        paintSkillClock(cell,live);
+      }
       if(near&&(near.a.uid===i.uid||near.b.uid===i.uid))cell.classList.add('adjacent-fusion');
       const offer=sel?.kind==='shop'?run.shop[sel.n]:null;
       if(offer&&defs[offer.id].gem!==d.gem&&d.tag&&d.tag===defs[offer.id].tag)cell.classList.add('socket-partner');
@@ -715,6 +718,7 @@ function renderInspector(){
     if(keys.includes('trap'))describe='埋伏 3 秒，在敵人攻擊前打 '+(val+2)+' 傷害。';
     if(i.id==='lava')describe='命中 '+value+'，1.5 秒後'+(keys.includes('quake')?'主格及鄰格各 2':'中心 4')+'。'+(keys.includes('interrupt')?'餘波可打斷一次。':'');
     if(keys.includes('echo'))describe='取得 6 護盾，3 秒內首次用盾吸收傷害時向攻擊者及鄰敵各回擊 2。';
+    if(keys.includes('watch'))describe+=' '+defs.watch.desc;
     if(i.id==='shield'){
       const {now,later,heal}=Rift.wardCast(value,keys);
       describe='每次立即獲得 '+now+' 護盾。'+(later?'1.5 秒後再補 '+later+' 護盾。':'')+(heal?'同時回復最多 '+heal+' 生命。':'');
@@ -725,7 +729,7 @@ function renderInspector(){
   else if(d.gem&&inShop())describe+=' 盤上有 ◇ 的空格可直接接通。';
   if(root.hidden){root.replaceChildren();return;}
   root.innerHTML='<span class="eyebrow">'+tags.join('　·　')+'</span><h3>'+d.name+'　'+mini(i.id,sel.rot)+'</h3>'+
-    (d.gem?'<div class="timings"><span>相容技能<b>'+d.tag+'</b></span></div>':'<div class="timings"><span>首次施放<b>'+(first/10).toFixed(1)+' s</b></span><span>循環 CD<b>'+(d.cd?(d.cd/10).toFixed(1)+' s':'每戰一次')+'</b></span></div>')+
+    (d.gem?'<div class="timings"><span>相容技能<b>'+d.tag+'</b></span></div>':'<div class="timings"><span>首次就緒<b>'+(first/10).toFixed(1)+' s</b></span><span>循環 CD<b>'+(d.cd?(d.cd/10).toFixed(1)+' s':'每戰一次')+'</b></span></div>')+
     '<p>'+describe+'</p><div class="mini-actions"></div>';
   const actions=root.lastElementChild;
   const close=button('×',()=>{
@@ -832,15 +836,25 @@ function syncVitals(){
   $('healthFill').style.width=(hp/maxHP*100)+'%';
   $('clockTag').textContent=battle?(battle.tick/10).toFixed(1)+' s':'';
 }
+function remaining(skill){
+  return (Math.max(0,(skill.waitUntil??skill.next)-battle.tick)/10).toFixed(1);
+}
+function paintSkillClock(cell,skill){
+  const waiting=skill.waitUntil!==null;
+  cell.classList.toggle('waiting',waiting);
+  cell.querySelector('.piece-name').textContent=waiting?'候勢':defs[skill.id].name;
+  cell.querySelector('.cd').textContent=skill.next===Infinity?'✓':remaining(skill);
+  cell.classList.toggle('fired',skill.last>=0&&battle.tick-skill.last<4);
+  const bar=cell.querySelector('.cd-line i');
+  if(!bar)return;
+  const start=waiting?skill.next:Math.max(0,skill.last),end=skill.waitUntil??skill.next;
+  bar.style.width=Math.min(100,100*(battle.tick-start)/Math.max(1,end-start))+'%';
+}
 function syncClocks(){
   syncVitals();updateIntents();syncReadout();if(!bookOpen||!battle)return;
   for(const cell of $('board').querySelectorAll('[data-live]')){
     const skill=battle.skills.find(s=>s.uid===Number(cell.dataset.live));
-    if(!skill)continue;
-    cell.querySelector('.cd').textContent=skill.next===Infinity?'✓':(Math.max(0,skill.next-battle.tick)/10).toFixed(1);
-    cell.classList.toggle('fired',skill.last>=0&&battle.tick-skill.last<4);
-    const bar=cell.querySelector('.cd-line i');
-    if(bar){const start=Math.max(0,skill.last);bar.style.width=Math.min(100,100*(battle.tick-start)/Math.max(1,skill.next-start))+'%';}
+    if(skill)paintSkillClock(cell,skill);
   }
 }
 function renderSchedule(){
@@ -859,7 +873,7 @@ function syncReadout(){
   if(!battle)return;
   for(const cell of $('scheduleRows').querySelectorAll('[data-next]')){
     const skill=battle.skills.find(s=>s.uid===Number(cell.dataset.next));
-    if(skill)cell.textContent=skill.next===Infinity?'已施放':(Math.max(0,skill.next-battle.tick)/10).toFixed(1)+' s';
+    if(skill)cell.textContent=skill.next===Infinity?'已施放':(skill.waitUntil!==null?'候勢 ≤ ':'')+remaining(skill)+' s';
   }
   const entry=battle.log[battle.log.length-1];
   if(entry)$('lastEvent').textContent=(entry.t/10).toFixed(1)+' s　'+entry.text;
@@ -882,9 +896,9 @@ function render(){
   const wardAnchor=battle?$('practice'):document.querySelector('.bag-tabs');
   if($('ward').nextElementSibling!==wardAnchor)wardAnchor.before($('ward'));
   $('app').classList.toggle('resolved',!!battle?.done);
-  $('campBack').textContent=suspended?'‹ 地下城':'‹ 營地';
-  $('campBack').setAttribute('aria-label',suspended?'離開本層，返回地下城':'返回冒險營地');
-  $('phaseLabel').textContent=practice?(battle.done?'試演結束':paused?'試演暫停':'試演中'):
+  $('campBack').textContent=run.watchTrial?'‹ 試演':suspended?'‹ 地下城':'‹ 營地';
+  $('campBack').setAttribute('aria-label',run.watchTrial?'返回候勢試演':suspended?'離開本層，返回地下城':'返回冒險營地');
+  $('phaseLabel').textContent=(practice||run.watchTrial)?(battle.done?'試演結束':paused?'試演暫停':'試演中'):
     battle?(battle.done?'戰鬥結束':paused?'已暫停':'交戰中'):(inShop()?'整備中':'戰果');
   $('practice').hidden=practice?!paused||battle.done:!inShop();
   $('practice').textContent=practice?'結束試演':'試演';
@@ -908,7 +922,10 @@ function render(){
   $('action').textContent=battle?(battle.done?(battle.won?'領取戰果　→':'查看戰果　→'):paused?'▶　繼續':'Ⅱ　暫停'):run.phase==='won'?'章節完成　✓':run.phase==='lost'?'重新挑戰':'▶　開始戰鬥';
   if(practice&&battle.done)$('action').textContent='返回整備';
   const count=inShop()?Rift.combinations(run).length:0;$('forge').textContent='合成表'+(count?' ('+count+')':'');
-  if(suspended){
+  if(run.watchTrial){
+    $('regionName').textContent='候勢試演';$('routeCount').textContent='第 '+roundNumber()+' 戰';
+    if(battle.done)$('action').textContent='返回試演比較';
+  }else if(suspended){
     $('regionName').textContent=run.challenge.name;$('routeCount').textContent='第 '+run.challenge.floor+' 層';
     if(battle.done)$('action').textContent=battle.won?'領取地下城獎勵':'返回地下城';
   }
@@ -937,7 +954,7 @@ function newRun(){
   $('action').focus({preventScroll:true});
 }
 function goHome(){
-  if(suspended){finishDungeon();return;}
+  if(suspended){finishSideBattle();return;}
   effects.clear();
   if(gesture)finishGesture(true);
   dismiss();sel=null;inspectOpen=false;accum=0;$('status').classList.remove('show');$('schedule').open=false;
@@ -956,20 +973,31 @@ function startDungeon(id){
   if(!onHome||suspended)return;
   const site=Journal.sites.find(s=>s.id===id);
   const copy=site&&Journal.challenge(run,journal,site);
-  if(!copy)return;
+  if(copy)startSideBattle(copy);
+}
+function openWatchTrial(){
+  showDialog('候勢試演','','watch-trial');
+  watchTrial.render($('dialogBody'),startSideBattle);
+}
+function startSideBattle(copy){
+  if(!onHome||suspended)return;
+  if(modal)dismiss();
   suspended={run,battle,practice,paused,speed,bookOpen,reportMetric};
   effects.clear();run=copy;battle=null;onHome=false;
   $('home').hidden=true;$('app').classList.remove('on-home');speed=1;beginBattle(false);
 }
-function finishDungeon(){
+function finishSideBattle(){
   if(!suspended)return;
-  const quest=run.challenge,won=battle?.done&&battle.won;
-  const reward=won&&Journal.clear(journal,quest);
+  const trial=run.watchTrial,quest=run.challenge;
+  if(trial&&battle.done)watchTrial.record(run,battle);
+  const reward=quest&&battle.done&&battle.won&&Journal.clear(journal,quest);
   effects.clear();
   ({run,battle,practice,paused,speed,bookOpen,reportMetric}=suspended);suspended=null;
   if(!battle)Journal.applyBoard(run,journal);
   if(reward)saveJournal();
-  render();setBook(bookOpen);goHome();camp.open('dungeons');
+  render();setBook(bookOpen);goHome();
+  if(trial){openWatchTrial();return;}
+  camp.open('dungeons');
   if(reward){
     const site=Journal.sites.find(s=>s.id===quest.id);
     showDialog('樓層已通過','<p>'+site.name+'第 '+quest.floor+' 層　·　星砂 +'+site.reward+'</p>'+(quest.id==='den'&&quest.floor===1?'<p>雲羽靈已加入，可在「道具」的靈寵頁選擇同行。</p>':''));
@@ -1015,6 +1043,7 @@ function openBoardTalent(){goHome();camp.open('growth');}
 $('capacity').onclick=openBoardTalent;$('reserveList').onclick=openReserveList;
 $('campBack').onclick=goHome;$('campRoute').onclick=itinerary;
 $('homePlay').onclick=enterGame;
+$('homeTrial').onclick=openWatchTrial;
 $('homeNew').onclick=restartPrompt;
 $('homeHelp').onclick=openHelp;
 $('reserveDrop').onclick=()=>{
@@ -1023,7 +1052,8 @@ $('reserveDrop').onclick=()=>{
 };
 function beginBattle(trial){
   if(!inShop()||modal)return;
-  Journal.equip(run,journal);save();practice=trial;reportMetric='damage';run.phase='battle';battle=new Battle(run,event=>pendingEffects.push(event));
+  if(!suspended)Journal.equip(run,journal);
+  save();practice=trial;reportMetric='damage';run.phase='battle';battle=new Battle(run,event=>pendingEffects.push(event));
   paused=false;accum=0;sel=null;$('schedule').open=false;setBook(true);render();
   if(compactLayout.matches)$('stage').scrollTop=0;
   flushEffects();clearTimeout(statusTimer);$('status').classList.remove('show');
@@ -1039,7 +1069,7 @@ function action(){
   if(modal)return;
   if(battle){
     if(battle.done){
-      if(suspended){finishDungeon();return;}
+      if(suspended){finishSideBattle();return;}
       if(practice){leavePractice();return;}
       effects.clear();const won=battle.won;
       if(won)journal.best=Math.max(journal.best,roundNumber());
@@ -1078,9 +1108,10 @@ document.addEventListener('pointerdown',ev=>{
 $('hero').onclick=()=>setBook(!bookOpen);
 $('heroVitals').onclick=heroVitals;
 $('menu').onclick=()=>{
+  if(run.watchTrial){showDialog('候勢試演','<button id="leaveTrial">返回配置，重新試演</button>');$('leaveTrial').onclick=finishSideBattle;return;}
   if(suspended){
     showDialog('地下城選單','<p>離開後可重新挑戰本層。</p><button id="leaveDungeon">離開地下城</button>');
-    $('leaveDungeon').onclick=finishDungeon;return;
+    $('leaveDungeon').onclick=finishSideBattle;return;
   }
   showDialog('遊戲選單','<div class="menu-options"><button id="menuAtlas">符印圖鑑</button><button id="help">操作說明</button><button id="menuHome">返回首頁</button><button id="restart">重新開始挑戰</button></div>');
   $('menuHome').onclick=goHome;$('menuAtlas').onclick=()=>catalog();$('help').onclick=openHelp;$('restart').onclick=restartPrompt;
@@ -1113,6 +1144,7 @@ new ResizeObserver(refreshThreads).observe($('reserve'));
 $('schedule').open=false;
 resize();setBook(true);
 goHome();
+if(new URLSearchParams(location.search).get('trial')==='watch')openWatchTrial();
 function advanceBattle(ticks){
   for(let n=0;n<ticks&&!battle.done;n++)battle.step();
   if(battle.done){

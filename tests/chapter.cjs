@@ -266,3 +266,58 @@ test('Both ward supports appear in the first district and can be bought into a w
     assert.equal(R.links(r).get(1)[0].id,id);
   }
 });
+
+const WatchTrial=vm.runInNewContext(source+'\n'+fs.readFileSync(path.join(__dirname,'..','watch-trial.js'),'utf8')+'\n;WatchTrial');
+test('Sixth shop sells Watch for 3 gold in slot four and honors a pinned offer',()=>{
+  const shop=pinned=>{
+    const r=R.fresh();r.region=1;r.phase='battle';r.shop[3].pinned=pinned;
+    R.total(r,true,30);return r;
+  };
+  const s=shop(false);
+  assert.equal(s.level,1);assert.equal(s.shop[3].id,'watch');assert.equal(s.shop[3].price,3);
+  assert.equal(s.shop[3].rank,1);assert.ok(R.buy(s,3));assert.equal(shop(true).shop[3].id,'fissure');
+});
+test('Watch enters refreshes from district two',()=>{
+  // Select high grade and the last entry of its pool for every offer.
+  const math=Object.create(Math);
+  const ruleSource=fs.readFileSync(path.join(__dirname,'..','rules.js'),'utf8');
+  const local=vm.runInNewContext(ruleSource+'\n;Rift',{Math:math});
+  for(const region of [0,1,2]){
+    const s=local.fresh();s.region=region;
+    const [ordinary,high]=local.rollOdds(s),highRoll=(ordinary+high/2)/100;
+    const draws=[1,...Array.from({length:4},()=>[highRoll,.99999]).flat()];
+    math.random=()=>draws.shift();
+    local.roll(s);
+    assert.equal(s.shop.some(o=>o.id==='watch'),region>0);
+  }
+});
+test('Both Watch trial presets reproduce the two rounds with real sockets and fresh resources',()=>{
+  const trial=new WatchTrial();
+  for(const [round,connected,hp,time,first,interrupts] of [
+    [6,false,20,13.5,2.5,0],[6,true,16,15,4.5,0],[7,false,11,13.5,2.5,0],[7,true,26,13.5,3.4,2]
+  ]){
+    trial.round=round;trial.connected=connected;
+    const s=trial.loadout();
+    for(const i of s.items)if(i.x!==null)assert.ok(R.fits(s,i,i.x,i.y,i.rot));
+    assert.equal(R.links(s).get(1).some(g=>g.id==='watch'),connected);
+    const b=until(s);trial.record(s,b);
+    assert.deepEqual({...trial.results.get(round+'/'+connected)},{hp,time,first,interrupts});
+    assert.equal(s.hp,30);
+  }
+});
+test('Waiting checks live charge state, yields to previous skills, and starts CD on release',()=>{
+  const s=preset(3,[item(1,'bash',0,0),item(2,'fist',0,1),item(3,'watch',1,3,1)]);
+  const b=new Battle(s);
+  b.enemies[0].hp=50;
+  b.enemies[0].charge=45;b.enemies[0].cool=Infinity;
+  while(b.tick<25)b.step();
+  const fist=b.skills.find(i=>i.id==='fist');
+  assert.equal(fist.waitUntil,45);assert.equal(fist.firstCast,null); // Bash interrupted first this tick.
+  b.enemies[0].charge=90;b.enemies[0].redirect=b.enemies[1];b.step();
+  assert.equal(fist.firstCast,null);
+  b.enemies[1].charge=50;b.enemies[1].hp=0;b.step();assert.equal(fist.firstCast,null);
+  b.enemies[0].redirect=null;b.step();
+  assert.equal(fist.firstCast,28);assert.equal(fist.waitUntil,null);
+  assert.equal(fist.next,28+R.defs.fist.cd);
+  assert.ok(b.log.some(e=>e.t===28&&e.text.startsWith('打斷')));
+});

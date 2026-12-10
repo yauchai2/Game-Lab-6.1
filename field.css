@@ -191,3 +191,21 @@ body,html,#stage{background:#243e4b}
   .compact .fighting #phaseLabel{top:3px;right:6px;left:auto;transform:none}
   .compact .fighting #lastEvent{top:3px;left:6px;transform:none;max-width:calc(100% - 72px)}
 }
+
+#homeTrial{padding:7px 12px;border:1px solid #91a990;border-radius:6px;background:#e6ead2;color:#305849;box-shadow:none}
+#overlay[data-page=watch-trial] .dialog{width:min(435px,96%);padding:16px}
+.trial-rounds{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:10px 0 14px}
+.trial-rounds button{min-height:44px;font-size:12px;color:#d3dfcf}
+.trial-rounds b{display:block;font-size:15px}
+.trial-rounds [aria-pressed=true]{background:#386658;border-color:#e0c784;color:#fff2cb}
+.trial-board{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));grid-template-rows:repeat(2,38px);gap:3px;padding:5px;background:#233c44;border:1px solid #789486;border-radius:5px}
+.trial-board>span,.trial-board button{display:grid;place-content:center;text-align:center;border-radius:3px;background:#bdcfce;color:#263d46;font-weight:bold}
+.trial-board .trial-bash{grid-column:span 3;background:repeating-linear-gradient(90deg,#d7cb98 0 calc(33.333% - 1px),#b9aa79 calc(33.333% - 1px) 33.333%)}
+.trial-board .trial-shield{grid-column:span 2;background:#a4c8cc}
+.trial-board #trialSocket{min-height:0;padding:0;border:1px dashed #91b9a7;background:transparent;color:#cce9d7;line-height:1.05}
+.trial-board #trialSocket[aria-pressed=true]{background:#acd6b0;color:#204a43;border-style:solid}
+.trial-board small{font-weight:600;font-size:11px}
+#launchTrial{width:100%;min-height:42px;margin:3px 0 8px}
+.trial-scores caption{text-align:left;color:#eddaa7;padding:4px 0;font-weight:bold}
+.trial-scores td,.trial-scores th{text-align:center;white-space:nowrap}
+.cell.waiting{outline:2px solid #e9d289;outline-offset:-2px}.cell.waiting .cd-line i{background:#f1cf76}

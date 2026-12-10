@@ -7,9 +7,9 @@
   <title>裂印 · 苔門地窟</title>
   <link rel="icon" href="data:,">
   <link rel="stylesheet" href="style.css?v=9">
-  <link rel="stylesheet" href="field.css?v=10">
-  <script defer src="rules.js?v=10"></script>
-  <script defer src="battle.js?v=10"></script>
+  <link rel="stylesheet" href="field.css?v=11">
+  <script defer src="rules.js?v=11"></script>
+  <script defer src="battle.js?v=11"></script>
   <script defer src="vendor/matter-0.20.0.min.js"></script>
   <script defer src="reserve.js?v=9"></script>
   <script defer src="combat-fx.js?v=10"></script>
@@ -17,13 +17,14 @@
   <script defer src="field-art.js?v=8"></script>
   <script defer src="hub.js?v=10"></script>
   <script defer src="fusion-lines.js?v=9"></script>
-  <script defer src="game.js?v=10"></script>
+  <script defer src="watch-trial.js?v=11"></script>
+  <script defer src="game.js?v=11"></script>
 </head>
 <body><div id="stage"><main id="app" class="on-home">
   <section id="home" aria-label="冒險營地">
     <header class="camp-head">
       <div class="camp-brand"><canvas data-art="compass" aria-hidden="true"></canvas><b>裂印</b></div>
-      <div class="camp-resources"><span title="成長訓練與地下城獎勵"><canvas data-art="star" aria-hidden="true"></canvas>星砂 <b id="campStars">8</b></span><button id="homeHelp" aria-label="玩法說明">?</button></div>
+      <div class="camp-resources"><button id="homeTrial">候勢試演</button><span title="成長訓練與地下城獎勵"><canvas data-art="star" aria-hidden="true"></canvas>星砂 <b id="campStars">8</b></span><button id="homeHelp" aria-label="玩法說明">?</button></div>
     </header>
     <div class="camp-main" id="campMain">
       <section id="adventurePage" class="expedition" aria-labelledby="homeTitle">
@@ -69,7 +70,7 @@
     <header class="bag-head">
       <button id="ward"><span>護身</span> <b id="energy"></b></button>
       <div class="bag-tabs"><button id="stow" title="收起符印冊" aria-label="收起符印冊">符印冊</button><details id="schedule"><summary>時序</summary>
-        <div class="schedule-scroll"><h3>技能施放順序</h3><table><thead><tr><th>技能</th><th>首發</th><th>冷卻</th><th id="timingColumn">接通寶石</th></tr></thead><tbody id="scheduleRows"></tbody></table></div>
+        <div class="schedule-scroll"><h3>技能施放順序</h3><table><thead><tr><th>技能</th><th>首次就緒</th><th>冷卻</th><th id="timingColumn">接通寶石</th></tr></thead><tbody id="scheduleRows"></tbody></table></div>
       </details><button id="forge" title="查閱合成表">合成表</button></div>
       <div id="touchTools" hidden><button id="touchRotate" aria-label="旋轉選取的拼塊">↻ 旋轉</button><button id="touchInspect">詳情</button><button id="touchClear" aria-label="取消選取">取消</button></div>
       <button id="capacity" title="到營地的成長頁解鎖背包格"></button>
