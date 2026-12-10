@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#17271e"><title>裂印 · 苔門地窟</title><link rel="icon" href="data:,"><link rel="stylesheet" href="style.css">
+<script defer src="rules.js"></script><script defer src="battle.js"></script><script defer src="art.js"></script><script defer src="game.js"></script></head>
+<body><div id="stage"><main id="app">
+<div id="arena"><div class="scenery" aria-hidden="true"></div><canvas id="world" aria-label="苔門地窟的戰場"></canvas>
+<header class="chapter"><small>裂印 <i></i> 第一章</small><h1>苔門地窟</h1><nav id="route" aria-label="章節進度"></nav></header>
+<div class="tools"><button id="bookToggle" aria-controls="workbench" aria-expanded="true" title="開合符印冊（B）">符印冊 <kbd>B</kbd></button><button id="menu" aria-label="遊戲選單" title="遊戲選單">☰</button></div>
+<button id="intel" class="enemy-marker" aria-label="查看敵情"><span id="enemyTitle"></span> <span>ⓘ</span></button>
+<button id="hero" class="hero-hotspot" title="開合符印冊（B）" aria-label="點選冒險者開合符印冊"></button>
+<div class="hero-vitals"><div class="health-track"><i id="healthFill"></i></div><span id="healthVal"></span><small id="blockVal"></small></div></div>
+<section id="workbench" class="book" aria-label="符印冊"><header><h2>符印冊</h2><span id="capacity"></span></header>
+<div class="board-wrap"><div id="board" aria-label="技能盤"></div></div>
+<div class="book-actions"><div class="reserve-row"><span>備用</span><div id="reserve"></div></div>
+<div class="book-foot"><button id="forge" title="查看合成配方"></button><button id="stow" title="收起符印冊">收起 ↗</button>
+<div id="touchTools" hidden><button id="touchRotate" aria-label="旋轉選取的拼塊">↻ 旋轉</button><button id="touchInspect">詳情</button><button id="touchClear" aria-label="取消選取">×</button></div></div></div></section>
+<aside id="inspector" hidden aria-label="選取的拼塊"></aside>
+<section id="lower" class="stall"><div class="stall-head"><h2 id="lowerTitle">符印攤</h2><span class="wallet"><i class="coin"></i><b id="gold"></b></span><span class="stall-line"></span><button id="refresh" title="刷新商店，花費一金">↻　刷新 · 1 金</button></div><div id="stock"></div></section>
+<div class="battle-controls"><button id="shopJump" hidden aria-controls="lower">符印攤 ↓</button><button id="logButton" hidden>戰鬥紀錄</button><span id="clockTag"></span><button id="speed" hidden>1×</button><button id="action" class="primary"></button></div>
+<p id="status" role="status"></p><div id="carry" hidden aria-hidden="true"><div id="carriedTiles"></div></div>
+<div id="overlay" hidden><section class="dialog" role="dialog" aria-modal="true" aria-labelledby="dialogTitle"><div class="dialog-head"><h2 id="dialogTitle"></h2><button id="close" aria-label="關閉">×</button></div><div id="dialogBody"></div></section></div>
+</main></div></body></html>
