@@ -3,12 +3,13 @@ class Battle {
   constructor(run,onEffect=null) {
     this.onEffect=onEffect;
     this.tick=0;this.hp=run.hp;this.block=0;this.dodge=null;this.mirrors=[];this.waves=[];this.traps=[];
-    this.maxHP=run.maxHP||30;this.wards=[];
+    this.maxHP=run.maxHP||30;this.wards=[];this.wardTicks=[];
     this.defense={absorbed:0,lost:0,healed:0};
     this.log=[];this.done=false;this.won=false;
     const encounter=Rift.encounter(run);
     this.duration=encounter.duration??Infinity;
     this.enemies=encounter.units.map(([name,pos,hp,first,cd,hit,start,wind,period,heavy])=>({
+      firstHits:[],
       name,pos,hp,max:hp,first,cd,hit,remaining:first==null?Infinity:first*10,cool:start==null?Infinity:start*10,wind,period,heavy,charge:null,redirect:null,ice:0,thaw:0
     }));
     this.skills=Battle.prepareSkills(run);
@@ -34,6 +35,10 @@ class Battle {
     return (interrupt&&alive.find(e=>e.charge!==null&&e.redirect===null))||alive[0];
   }
   neighbors(e){return this.enemies.filter(j=>j.hp>0&&Math.abs(j.pos-e.pos)===1).sort((a,b)=>a.pos-b.pos);}
+  static projectile(enemies,primary,value,fork){
+    const neighbor=fork&&primary&&enemies.filter(e=>e.hp>0&&Math.abs(e.pos-primary.pos)===1).sort((a,b)=>a.pos-b.pos)[0];
+    return {targets:[primary,neighbor].filter(Boolean),damage:fork?Math.round(value*.6):value};
+  }
   tally(source,metric,amount){
     const key=source?.uid??source;
     if(!this.stats.has(key))this.stats.set(key,{name:key,damage:0,guard:0,casts:0});
@@ -43,7 +48,7 @@ class Battle {
   lightWard(){
     if(this.done||this.energy<1||this.block>=Rift.shieldLimit)return false;
     const pet=Rift.pets[this.pet];
-    this.energy--;this.tally(pet.name,'casts',1);
+    this.energy--;this.wardTicks.push(this.tick);this.tally(pet.name,'casts',1);
     this.record(pet.name+' · 護身');this.shield(pet.guard,pet.name);return true;
   }
   harm(e,n,label,source,kind=source?.id,origin='hero') {
@@ -51,6 +56,7 @@ class Battle {
     const damage=Math.min(e.hp,n);
     this.tally(source??label,'damage',damage);
     e.hp-=damage;this.record(label+' → '+e.name+' −'+damage);
+    if(e.hp===0)e.defeat={tick:this.tick,label};
     this.effect(kind,e.pos,{origin,damage});
   }
   freeze(e){if(e.hp>0){e.ice=Math.min(3,e.ice+1);e.thaw=this.tick+30;}}
@@ -115,8 +121,8 @@ class Battle {
           this.traps=this.traps.filter(v=>v.s.uid!==s.uid);
           this.traps.push({s,e,n:val+2,until:this.tick+30});this.record(d.name+' · 設下伏擊');this.effect('set-trap',e.pos);
         }else{
-          const targets=has('fork')?[e,...this.neighbors(e).slice(0,1)]:[e];
-          for(const j of targets){this.harm(j,has('fork')?Math.round(val*.6):val,d.name,s);if(s.id==='frost')this.freeze(j);}
+          const shot=Battle.projectile(this.enemies,e,val,has('fork'));
+          for(const j of shot.targets){this.harm(j,shot.damage,d.name,s);if(s.id==='frost')this.freeze(j);}
         }
         break;
       case 'lava':
@@ -149,6 +155,7 @@ class Battle {
     }
     const absorbed=Math.min(this.block,damage);
     const lost=Math.min(this.hp,damage-absorbed);
+    if(e.firstHits.length<2)e.firstHits.push({tick:this.tick,lost});
     this.block-=absorbed;this.hp-=lost;
     this.defense.absorbed+=absorbed;this.defense.lost+=lost;
     const evaded=n-damage,broken=absorbed>0&&this.block===0;

@@ -96,7 +96,9 @@ const Rift = (() => {
       ['敲鐘衛',1,24,20,50,4,29,9,70,8],['左銅鈴',0,12,29,35,4]
     ]}}
   ];
-  const region=s=>regions[s.region??0];
+  const openingRegion={...regions[0],foes:[encounters[1],encounters[0],...encounters.slice(2)]};
+  const opening=s=>!!s.guided&&s.region===0&&s.level<2&&!s.challenge;
+  const region=s=>s.guided&&s.region===0&&!s.challenge?openingRegion:regions[s.region??0];
   const routes=s=>s.region===1&&s.level===2&&!s.challenge&&!s.watchTrial&&!s.rangerTrial?clockRoutes:null;
   function currentRoute(s){
     const choices=routes(s);
@@ -139,6 +141,15 @@ const Rift = (() => {
   function fresh(region=0,level=0) {
     return {region,level,hp:30,gold:8,energy:5,phase:'shop',nextId:2,
       open:starterCells.slice(),items:[{uid:1,id:'slash',rank:0,rot:0,x:0,y:0,resale:0,locked:false}],shop:page(level,region)};
+  }
+  function guidedStart(){
+    const s=fresh();
+    s.guided=true;s.gold=4;s.shop=[];
+    s.items[0].y=1;
+    s.items.push({uid:2,id:'fire',x:0,y:0,rank:0,rot:0,resale:1,locked:false},
+      {uid:3,id:'fork',x:null,y:null,rank:0,rot:0,resale:1,locked:false});
+    s.nextId=4;
+    return s;
   }
   function occupies(i,x,y) {
     return i.x!=null&&geometry(i.id,i.rot).cells.some(([a,b])=>i.x+a===x&&i.y+b===y);
@@ -258,7 +269,10 @@ const Rift = (() => {
     s.hp=s.level===3?max:Math.min(max,s.hp+6);
     if(s.level===3){s.phase='won';return;}
     delete s.route;
-    s.level++; s.shop=page(s.level,s.region).map((next,n)=>s.shop[n]?.pinned?s.shop[n]:next);
+    s.level++;
+    const stock=opening(s)?[]:s.guided&&s.region===0&&s.level===2?
+      ['fire','shield','fissure','focus'].map(id=>offer(id,defs[id].min)):page(s.level,s.region);
+    s.shop=stock.map((next,n)=>s.shop[n]?.pinned?s.shop[n]:next);
     s.phase='shop';
   }
   function delve(s){
@@ -269,5 +283,5 @@ const Rift = (() => {
     s.phase='shop';
     return true;
   }
-  return {defs,dirs,ranks,pets,strength,shieldLimit,openingShield,wardCast,relayDelay,prices,rollOdds,recipes,formulas,accepts,encounters,regions,region,encounter,routes,currentRoute,selectRoute,clockPassCell,delve,key,fresh,geometry,occupies,canLeaveStep,fits,locate,buy,roll,combinations,fusionPosition,merge,shopPairs,buyMerged,links,adjacent,reserveLimit,reserveCount,starterCells,total};
+  return {defs,dirs,ranks,pets,strength,shieldLimit,openingShield,wardCast,relayDelay,prices,rollOdds,recipes,formulas,accepts,encounters,regions,region,encounter,routes,currentRoute,selectRoute,clockPassCell,delve,key,fresh,guidedStart,opening,geometry,occupies,canLeaveStep,fits,locate,buy,roll,combinations,fusionPosition,merge,shopPairs,buyMerged,links,adjacent,reserveLimit,reserveCount,starterCells,total};
 })();

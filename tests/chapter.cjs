@@ -4,8 +4,8 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
-const source = ['rules.js','battle.js'].map(name=>fs.readFileSync(path.join(__dirname,'..',name),'utf8')).join('\n');
-const {Rift:R,Battle}=vm.runInNewContext(source+'\n;({Rift,Battle})');
+const source = ['rules.js','battle.js','opening.js'].map(name=>fs.readFileSync(path.join(__dirname,'..',name),'utf8')).join('\n');
+const {Rift:R,Battle,Opening}=vm.runInNewContext(source+'\n;({Rift,Battle,Opening})');
 const J=vm.runInNewContext(source+'\n'+fs.readFileSync(path.join(__dirname,'..','journal.js'),'utf8')+'\n;Journal');
 const item=(uid,id,x,y,rot=0,rank=R.defs[id].min)=>({uid,id,x,y,rot,rank,locked:false,resale:0});
 function preset(level, items) {
@@ -18,6 +18,41 @@ function until(s,time=700){
   while(b.tick<time&&!b.done)b.step();
   return b;
 }
+test('The six-cell opening previews actual projectile targets, including socket direction',()=>{
+  const s=R.guidedStart(),preview=()=>Opening.preview(s,Opening.layout(s));
+  assert.equal(s.open.length,6);assert.equal(s.gold,4);assert.equal(s.shop.length,0);
+  assert.equal(R.roll(s),false);assert.equal(R.buy(s,0),false);
+  assert.equal(preview().damage,5);assert.deepEqual(Array.from(preview().targets,e=>e.pos),[1]);
+  assert.ok(Opening.change(s));assert.equal(preview().damage,3);
+  assert.deepEqual(Array.from(preview().targets,e=>e.pos),[1,0]);
+  const events=[],b=new Battle(s,event=>events.push(event));while(b.tick<20)b.step();
+  assert.deepEqual(events.filter(e=>e.kind==='fire').map(e=>[e.target,e.damage]),[[1,3],[0,2]]);
+  s.items.find(i=>i.id==='fork').rot=1;assert.equal(preview().damage,5);
+  assert.ok(Opening.change(s));assert.equal(preview().damage,3);
+  assert.ok(Opening.change(s));assert.equal(R.reserveCount(s),1);
+  const fire=s.items.find(i=>i.id==='fire');Object.assign(fire,{x:1,y:0,rot:2});
+  assert.ok(Opening.change(s));assert.equal(Opening.layout(s).linked,true);
+  assert.equal(s.items.find(i=>i.id==='fork').rot,2);
+});
+test('Opening reports and the third shop reflect both independent loadout decisions',()=>{
+  for(const batsFork of [true,false])for(const beetleFork of [true,false]){
+    const s=R.guidedStart();if(batsFork)Opening.change(s);
+    const bats=until(s);assert.equal(bats.hp,batsFork?22:18);
+    assert.match(Opening.keyEvent(s,bats),batsFork?/2.0 秒，火矢擊破左晶屑.*4.0 秒/:/4.0 秒.*扣了 4/);
+    s.phase='battle';R.total(s,true,bats.hp);
+    assert.equal(s.gold,9);assert.equal(s.shop.length,0);assert.equal(Opening.layout(s).linked,batsFork);
+    assert.equal(R.encounter(s).name,'晶甲蟲');
+    if(beetleFork!==batsFork)Opening.change(s);
+    const shot=Opening.preview(s,Opening.layout(s));assert.equal(shot.targets.length,1);assert.equal(shot.damage,beetleFork?3:5);
+    const beetle=until(s);assert.equal(beetle.hp,s.hp-(beetleFork?6:3));
+    assert.match(Opening.keyEvent(s,beetle),beetleFork?/5.8 秒.*扣了 3/:/5.0 秒.*5.8 秒/);
+    s.phase='battle';R.total(s,true,beetle.hp);R.total(s,true,beetle.hp);
+    assert.equal(R.opening(s),false);assert.equal(R.encounter(s).name,'裂甲像');assert.equal(s.gold,14);
+    assert.deepEqual(Array.from(s.shop,o=>o.id),['fire','shield','fissure','focus']);
+    assert.deepEqual(Array.from(s.shop,o=>o.price),[2,2,3,2]);assert.ok(R.buy(s,0));
+  }
+  const old=R.fresh();assert.equal(R.encounter(old).name,'晶甲蟲');assert.equal(old.gold,8);assert.equal(old.shop.length,4);
+});
 function loadout(s,positions){
   const next=s.items.map(i=>{
     const p=positions[i.id];

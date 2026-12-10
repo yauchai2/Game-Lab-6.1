@@ -7,19 +7,20 @@
   <title>裂印 · 苔門地窟</title>
   <link rel="icon" href="data:,">
   <link rel="stylesheet" href="style.css?v=9">
-  <link rel="stylesheet" href="field.css?v=13">
-  <script defer src="rules.js?v=13"></script>
-  <script defer src="battle.js?v=13"></script>
+  <link rel="stylesheet" href="field.css?v=14">
+  <script defer src="rules.js?v=14"></script>
+  <script defer src="battle.js?v=14"></script>
+  <script defer src="opening.js?v=1"></script>
   <script defer src="vendor/matter-0.20.0.min.js"></script>
   <script defer src="reserve.js?v=9"></script>
-  <script defer src="combat-fx.js?v=10"></script>
-  <script defer src="journal.js?v=12"></script>
+  <script defer src="combat-fx.js?v=11"></script>
+  <script defer src="journal.js?v=13"></script>
   <script defer src="field-art.js?v=8"></script>
   <script defer src="hub.js?v=10"></script>
   <script defer src="fusion-lines.js?v=9"></script>
   <script defer src="watch-trial.js?v=11"></script>
   <script defer src="ranger-trial.js?v=13"></script>
-  <script defer src="game.js?v=13"></script>
+  <script defer src="game.js?v=14"></script>
 </head>
 <body><div id="stage"><main id="app" class="on-home">
   <section id="home" aria-label="冒險營地">
@@ -67,6 +68,11 @@
         <button id="intel" aria-label="查看敵情"><span class="pawn monster" aria-hidden="true"><canvas data-art="enemy"></canvas></span><strong id="enemyTitle"></strong></button>
         <div class="vitals foe-vitals"><span class="vital-label">敵陣</span><span class="health-track"><i id="enemyFill"></i></span><b id="enemyHP"></b><small id="enemyCount"></small></div>
       </div>
+      <section id="targetField" aria-label="火矢目標與敵方站位" hidden>
+        <div class="aim-ranks"></div>
+        <div class="aim-paths" aria-hidden="true"><i></i><i></i><i></i></div>
+        <strong class="aim-caption" aria-live="polite"></strong>
+      </section>
     </div>
     <div id="combatFx" aria-hidden="true"></div>
     <span id="phaseLabel"></span><div id="lastEvent" hidden></div>
@@ -87,6 +93,7 @@
     </div>
   </section>
   <button id="bookToggle" hidden aria-controls="workbench" aria-expanded="true">打開符印冊</button>
+  <section id="openingLesson" hidden><div><h2></h2><p></p></div><button id="forkAction"></button></section>
   <section id="lower" aria-label="符印攤">
     <div id="stock"></div><div id="sellDrop"></div>
     <div class="shop-strip"><button id="odds" aria-label="查看刷新機率"></button><button id="refresh" aria-label="刷新商品，消耗一金">↻ 刷新 <b>1</b></button></div>
@@ -102,6 +109,7 @@
   <section id="report" hidden aria-labelledby="reportTitle" role="dialog" aria-modal="true">
     <div class="report-panel"><header><small id="reportRound"></small><h2 id="reportTitle"></h2><span id="reportTime"></span></header>
       <div class="report-scene"><div id="reportPawn" aria-hidden="true"></div><div id="reportRoute" aria-label="本區進度"></div></div>
+      <section id="openingReport" hidden><h3>關鍵一擊</h3><p id="keyEvent"></p><small id="openingLife"></small><button id="compareFork"></button><small id="comparison" aria-live="polite"></small></section>
       <dl class="defense-summary" aria-label="本場承傷"><div><dt>護盾吸收</dt><dd id="absorbedTotal"></dd></div><div><dt>生命損失</dt><dd id="lostTotal"></dd></div><div><dt>實際回血</dt><dd id="healTotal"></dd></div></dl>
       <p id="routeReward" hidden></p>
       <p id="rangerSummary" hidden></p>

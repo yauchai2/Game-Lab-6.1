@@ -76,6 +76,7 @@ const Journal=(()=>{
     const floor=(j.clears[site.id]||0)+1;
     if(j.best<site.unlock||floor>site.floors)return null;
     const copy=JSON.parse(JSON.stringify(run)),index=(floor-1)%site.levels.length;
+    delete copy.guided;
     copy.region=Math.min(2,Math.floor(site.unlock/4));copy.level=site.levels[index];
     const foe=Rift.encounter(copy),name=site.foes[index];
     const units=foe.units.map((unit,n)=>{

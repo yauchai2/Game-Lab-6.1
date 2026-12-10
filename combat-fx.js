@@ -1,7 +1,6 @@
 'use strict';
 
-// One shared enemy figure represents the opposing formation. Offset contacts
-// by lane and echo each hit on its matching enemy intent tile.
+// The opening formation exposes individual targets. Later encounters share a figure.
 class CombatEffects {
   constructor(layer){
     this.layer=layer;
@@ -16,8 +15,13 @@ class CombatEffects {
   }
   anchor(side,bounds){
     const hero=side==='hero',pawn=hero?this.pawns.hero:this.pawns.foe;
-    const parent=pawn.offsetParent.getBoundingClientRect();
     const scale=bounds.width/this.layer.clientWidth;
+    const token=!hero&&document.querySelector('#targetField:not([hidden]) [data-lane="'+side+'"]:not([hidden]) .target-token');
+    if(token){
+      const box=token.getBoundingClientRect();
+      return {x:(box.left+box.width/2-bounds.left)/scale,y:(box.top+box.height/2-bounds.top)/scale,size:box.width/scale};
+    }
+    const parent=pawn.offsetParent.getBoundingClientRect();
     const size=pawn.offsetWidth,lane=hero?0:side-1;
     return {x:(parent.left-bounds.left)/scale+pawn.offsetLeft+size*(.5+lane*.30),
       y:(parent.top-bounds.top)/scale+pawn.offsetTop+size*(.5+lane*.11),size};

@@ -4,9 +4,10 @@ const $=id=>document.getElementById(id);
 const {defs,ranks,geometry,encounters}=Rift;
 const trialEntry=new URLSearchParams(location.search).get('trial');
 const sidePathDemo=trialEntry==='side-path';
-const saveKey='rift-seal.chapter-one.v1'+(sidePathDemo?'.side-path':'');
+const openingDemo=trialEntry==='opening';
+const saveKey='rift-seal.chapter-one.v1'+(sidePathDemo?'.side-path':openingDemo?'.opening':'');
 function freshRun(){
-  if(!sidePathDemo)return Rift.fresh();
+  if(!sidePathDemo)return Rift.guidedStart();
   const s=Rift.fresh(1,2);
   Object.assign(s.items[0],{x:0,y:1});
   for(const [id,x,y] of [['fire',0,0],['shield',1,1],['fork',2,0]]){
@@ -36,6 +37,10 @@ const rangerTrial=new RangerTrial();
 let bookOpen=true, gesture=null, suppressClick=false, statusTimer, inspectOpen=false;
 const compactLayout=matchMedia('(max-width: 700px), (max-width: 1100px) and (any-pointer: coarse), (max-width: 1100px) and (orientation: portrait)');
 const inShop=()=>run.phase==='shop';
+const openingView=new OpeningView(pos=>{
+  const [name,,hp,first,cd,hit]=Rift.encounter(run).units.find(u=>u[1]===pos);
+  showDialog(name,'<p>生命 '+(battle?.enemies.find(e=>e.pos===pos)?.hp??hp)+' / '+hp+'。首次撞擊在 '+Opening.seconds(first)+'，之後每 '+Opening.seconds(cd)+'造成 '+hit+' 傷害。</p>');
+});
 const clockPassPrize={cell:'永久解鎖 D1',stars:'星砂 +1'};
 const threads=new FusionLines($('thread'));
 const tray=new ReserveTray($('reserve'),item=>{
@@ -92,7 +97,7 @@ function selection(){
 }
 function pick(kind,n){const i=kind==='shop'?run.shop[n]:run.items.find(i=>i.uid===n);sel=i?{kind,n,rot:i.rot||0}:null;}
 function select(kind,n){
-  pick(kind,n);inspectOpen=true;$('schedule').open=false;setBook(true);render();
+  pick(kind,n);inspectOpen=!Rift.opening(run);$('schedule').open=false;setBook(true);render();
 }
 function mini(id,rot=0){
   const {w,cells,ports}=geometry(id,rot);
@@ -117,9 +122,16 @@ function dismiss(){
   else if(onHome)$('campNav').querySelector('[aria-current=page]')?.focus({preventScroll:true});
 }
 function openHelp(){
+  const openingRule=Rift.opening(run)?'<p>首戰把分岔放到火矢的接口，觀察戰場上的射線。第二戰可沿用或拆下，第三戰前開放商店。</p>':'';
   const controls='按住拼塊可順時針旋轉 90°，再點空格或直接拖曳放置。'+(compactLayout.matches?'':'也可按 R 旋轉。');
   const fusion='金線連起可以合成的符印。依次點選兩件材料或拖疊即可預覽，也可讓兩件材料共邊後按「查看合成」。';
   showDialog('操作說明','<ol class="how"><li>將攤上的符印拖入冊中購買。點價格可自動收納，也可先點符印再點空格。</li><li>'+controls+'右側最多暫存十枚符印。把符印放開，它會落下堆疊；再拖回技能盤即可參戰。</li><li>將寶石邊緣的短線對準相容技能的接口。兩端相接時接口會亮起，點符印冊頂部的「時序」可查看已接通的寶石。</li><li>'+fusion+'兩件同名同階技能可升階。高級火矢配高級地裂可合成熔岩裂口，完整配方收錄在「合成表」。</li><li>按「試演」可用目前的技能盤試打同一場敵人，結束後回到戰前整備。開戰後技能依各自的 CD 自動施放。暫停後按「前進 1 秒」，可逐步核對倒數和戰鬥紀錄。在營地的「成長」頁可花星砂永久解鎖背包格。每四戰擊敗一名首領，可攜帶技能盤與金幣前往下一區，直至第十二戰。</li></ol><p>整備進度會儲存在此瀏覽器。戰鬥中重新開啟會回到戰前整備。</p>');
+  if(openingRule)$('dialogBody').insertAdjacentHTML('afterbegin',openingRule);
+  if(onHome&&!hasRun&&!trialEntry&&run.guided){
+    $('dialogBody').append(button('自行整備 · 從經典商店開始',()=>{
+      run=Rift.fresh();run.journal=journal;dismiss();enterGame();
+    }));
+  }
 }
 function catalog(filter='全部',id=null){
   const filters=['全部','技能','寶石','合成'];
@@ -202,11 +214,11 @@ function report(){
     const dest=complete?$('reportFoot'):$(slot);
     if($(id).parentElement!==dest)dest.append($(id));
   }
-  for(const section of document.querySelectorAll('.topbar,#arena,#enemyDeck,#lower,#bookToggle,#inspector,.battle-controls'))section.inert=complete;
+  for(const section of document.querySelectorAll('.topbar,#arena,#enemyDeck,#lower,#openingLesson,#bookToggle,#inspector,.battle-controls'))section.inert=complete;
   $('workbench').inert=complete||!bookOpen;
   if(!complete)return;
   if(opening){
-    $('reportPawn').dataset.foe=run.level;
+    $('reportPawn').dataset.foe=$('arena').dataset.foe;
     $('reportPawn').replaceChildren($(battle.won?'hero':'intel').querySelector('.pawn').cloneNode(true));
     FieldArt.refresh($('reportPawn'));
     $('action').focus({preventScroll:true});
@@ -220,6 +232,16 @@ function report(){
   if(run.watchTrial)$('reportRound').textContent='第 '+roundNumber()+' 戰 · 候勢'+(battle.skills.find(s=>s.id==='bash').gems.includes('watch')?'已接上':'已拆下')+' · 餘 '+battle.hp+' 生命';
   $('reportRoute').hidden=!!suspended;
   $('reportTitle').textContent=run.watchTrial||run.rangerTrial||practice?'試演完成':battle.won?'封印奪回':'挑戰失利';
+  $('openingReport').hidden=!Rift.opening(run);
+  if(Rift.opening(run)){
+    const layout=Opening.layout(run);
+    $('keyEvent').textContent=Opening.keyEvent(run,battle);
+    const healed=Math.min(run.maxHP||30,battle.hp+6);
+    $('openingLife').textContent='戰前 '+run.hp+' → 戰後 '+battle.hp+(practice?'　·　試演不結算':battle.won?' → 領獎後 '+healed+'　·　金幣 +5':'');
+    $('compareFork').hidden=!layout.socket&&!layout.linked;
+    $('compareFork').textContent=layout.linked?'比較拆下分岔':'比較接上分岔';
+    if(opening)$('comparison').textContent='';
+  }
   $('rangerSummary').hidden=!run.rangerTrial;
   if(run.rangerTrial){
     const leaveStep=battle.skills.find(skill=>skill.id==='dodge').leaveStep;
@@ -358,7 +380,9 @@ function place(x,y){
   if(x==null&&Rift.reserveCount(run,[i.uid])>=Rift.reserveLimit){info('備用欄已滿（'+Rift.reserveLimit+' 件）。');return;}
   if(x!=null&&!run.open.includes(Rift.key(x,y))){info('請到營地的「成長」頁解鎖格位。');return;}
   if(x!=null&&!Rift.fits(run,i,x,y,sel.rot)){info('放置失敗，請檢查重疊、邊界與同名技能上限。');return;}
-  Object.assign(i,at);commit(x==null?'已放入備用欄。':'已放置'+defs[i.id].name+'。');return i;
+  Object.assign(i,at);
+  if(Rift.opening(run)){sel=null;inspectOpen=false;}
+  commit(x==null?'已放入備用欄。':'已放置'+defs[i.id].name+'。');return i;
 }
 function rotate(){
   const i=selection();if(!inShop()||!i)return;
@@ -388,8 +412,12 @@ function ghost(x,y){
   }
   const probe={...i,x,y,rot:sel.rot,uid:i.uid??-1};
   mark(probe,legal?'good':'bad');
-  if(!legal)return sel.kind==='shop'&&run.gold<i.price?'金幣不足':'位置不合';
+  if(!legal){
+    if(Rift.opening(run))openingView.show(run,null);
+    return sel.kind==='shop'&&run.gold<i.price?'金幣不足':'位置不合';
+  }
   const items=run.items.filter(j=>j.uid!==probe.uid).concat(probe);
+  if(Rift.opening(run))openingView.show({...run,items},null,true);
   let hint=sel.kind==='shop'?'放開購買 · '+i.price+' 金':'放開放置';
   for(const [host,gems] of Rift.links({...run,items})){
     const matched=host===probe.uid?gems:gems.filter(g=>g.uid===probe.uid);
@@ -516,6 +544,10 @@ function trackPointer(clientX,clientY){
   if(anchor)hint=ghost(...anchor);
   else{
     clearGhost();
+    if(Rift.opening(run)&&sel.kind==='item'){
+      const items=run.items.map(i=>i.uid===sel.n?{...i,x:null,y:null}:i);
+      openingView.show({...run,items},null,true);
+    }
     if(target?.closest('.reserve-row')){
       document.querySelector('.reserve-row').classList.add('drop-target');
       hint='放開暫存';
@@ -632,17 +664,25 @@ function renderBoard(){
   const connections=Rift.links(run), linked=new Set();
   for(const [uid,gs] of connections)if(gs.length){linked.add(uid);gs.forEach(g=>linked.add(g.uid));}
   const root=$('board');root.replaceChildren();
+  const six=Rift.opening(run)&&run.open.length===6;
+  root.classList.toggle('six-cells',six);
+  const socket=Rift.opening(run)&&inShop()?Opening.layout(run).socket:null;
   const selected=inShop()?selection():null;
   const pairs=inShop()?Rift.combinations(run):[];
   const near=adjacentFusion(pairs);
   if(!dragging)renderFusionPrompt(near);
   const showClockCell=inShop()&&(Rift.currentRoute(run)?.id==='side'||journal.clockPassCleared);
   for(let y=0;y<5;y++)for(let x=0;x<5;x++){
+    if(six&&(x>=3||y>=2))continue;
     const k=Rift.key(x,y),open=run.open.includes(k),i=run.items.find(j=>Rift.occupies(j,x,y));
     const cell=document.createElement('button');cell.className='cell '+(open?'empty':'locked');cell.dataset.cell=k;
     if(!open&&!inShop())cell.tabIndex=-1;
     if(!open&&inShop())cell.title='到營地的成長頁解鎖';
     cell.setAttribute('aria-label',String.fromCharCode(65+x)+(y+1)+' '+(i?defs[i.id].name:open?'空格':'未開放'));
+    if(!i&&socket?.x===x&&socket.y===y){
+      cell.classList.add('opening-socket');cell.textContent=Opening.coord(x,y)+' ◇';
+      cell.setAttribute('aria-label',cell.getAttribute('aria-label')+'，分岔接口');
+    }
     const validPlacement=open&&selected&&(!i||(i===selected&&(i.x!==x||i.y!==y)))
       &&Rift.fits(run,selected,x,y,sel.rot)&&(sel.kind!=='shop'||run.gold>=selected.price);
     if(i){
@@ -728,6 +768,7 @@ function openReserveList(){
   });
 }
 function sellPrompt(item){
+  if(Rift.opening(run))return;
   if(!inShop()||item.locked){info('請先解除符印鎖定。');return;}
   showDialog('出售'+defs[item.id].name,'<p>回收 '+item.resale+' 金，釋放佔用的格位。</p><button class="primary" id="confirmSell">確認出售</button>');
   $('confirmSell').onclick=()=>{
@@ -786,7 +827,7 @@ function renderInspector(){
       else{const p=Rift.locate(run,i);if(p?.x!=null){sel.rot=p.rot;place(p.x,p.y);}else info('請先騰出足夠的連續格位。');}
     }));
     actions.append(button(i.locked?'解鎖':'鎖定',()=>{i.locked=!i.locked;commit(i.locked?'已鎖定，合成及出售會略過此拼塊。':'已解鎖。');}));
-    actions.append(button('售出 '+i.resale+' 金',()=>sellPrompt(i),i.locked));
+    if(!Rift.opening(run))actions.append(button('售出 '+i.resale+' 金',()=>sellPrompt(i),i.locked));
   }else{
     actions.append(button('購買 '+i.price+' 金',()=>purchase(sel.n),run.gold<i.price));
     actions.append(button(i.pinned?'解除預留':'預留商品',()=>{i.pinned=!i.pinned;commit(i.pinned?'已預留，刷新和過關都會保留此商品。':'已解除預留。');}));
@@ -797,7 +838,7 @@ function renderInspector(){
 }
 function renderMarket(){
   const fighting=!!battle;
-  $('lower').hidden=fighting;
+  $('lower').hidden=fighting||Rift.opening(run);
   $('odds').innerHTML='ⓘ '+Rift.rollOdds(run).map(p=>'<span>'+p+'%</span>').join(' ');
   $('refresh').disabled=!inShop()||run.gold<1||run.shop.every(o=>o?.pinned);$('logButton').hidden=!fighting;
   const root=$('stock');
@@ -893,6 +934,7 @@ function paintSkillClock(cell,skill){
   bar.style.width=Math.min(100,100*(battle.tick-start)/Math.max(1,end-start))+'%';
 }
 function syncClocks(){
+  if(Rift.opening(run))openingView.show(run,battle);
   syncVitals();updateIntents();syncReadout();if(!bookOpen||!battle)return;
   for(const cell of $('board').querySelectorAll('[data-live]')){
     const skill=battle.skills.find(s=>s.uid===Number(cell.dataset.live));
@@ -924,7 +966,7 @@ function roundNumber(){return (run.region??0)*4+run.level+1;}
 function itinerary(){
   const current=roundNumber();
   const chapters=Rift.regions.map((r,area)=>{
-    const stops=r.foes.map((e,n)=>{
+    const stops=Rift.region({...run,region:area}).foes.map((e,n)=>{
       const step=4*area+n+1;
       const done=step<current||(step===current&&(run.phase==='won'||battle?.won&&battle.done));
       const name=step===7?'鐘樓正門／修鐘側道':e.name;
@@ -950,6 +992,8 @@ function renderRouteChoice(){
 }
 function render(){
   $('app').classList.toggle('fighting',!!battle);
+  $('app').classList.toggle('opening',Rift.opening(run));
+  openingView.show(run,battle);
   const wardAnchor=battle?$('practice'):document.querySelector('.bag-tabs');
   if($('ward').nextElementSibling!==wardAnchor)wardAnchor.before($('ward'));
   $('app').classList.toggle('resolved',!!battle?.done);
@@ -966,13 +1010,14 @@ function render(){
   renderSchedule();
   const e=Rift.encounter(run);$('enemyTitle').textContent=e.name;
   $('regionName').textContent=Rift.region(run).name;document.title='裂印 · '+Rift.region(run).name;
-  $('app').dataset.region=run.region??0;$('arena').dataset.foe=run.level;
+  const artIndex=Rift.opening(run)?1-run.level:run.level;
+  $('app').dataset.region=run.region??0;$('arena').dataset.foe=artIndex;
   const foeArt=$('intel').querySelector('canvas');
-  if(foeArt.dataset.foe!==String(run.level)){
-    foeArt.dataset.foe=run.level;FieldArt.refresh($('arena'));
+  if(foeArt.dataset.foe!==String(artIndex)){
+    foeArt.dataset.foe=artIndex;FieldArt.refresh($('arena'));
   }
   $('routeCount').textContent=roundNumber()+' / 12';
-  $('atlas').hidden=!!battle;$('wallet').hidden=!!battle;
+  $('atlas').hidden=!!battle;$('wallet').hidden=!!battle||Rift.opening(run);
   syncVitals();
   $('gold').textContent=run.gold;
   const used=run.items.filter(i=>i.x!=null).reduce((n,i)=>n+geometry(i.id,i.rot).cells.length,0);
@@ -981,6 +1026,10 @@ function render(){
   $('capacity').disabled=!!battle;
   $('action').textContent=battle?(battle.done?(battle.won?'領取戰果　→':'查看戰果　→'):paused?'▶　繼續':'Ⅱ　暫停'):run.phase==='won'?'章節完成　✓':run.phase==='lost'?'重新挑戰':'▶　開始戰鬥';
   if(practice&&battle.done)$('action').textContent='返回整備';
+  if(Rift.opening(run)){
+    if(inShop())$('action').textContent=run.level===0?'迎戰蝠群':'迎戰晶甲蟲';
+    if(battle?.won&&!practice)$('action').textContent=run.level===0?'前往城門 →':'前往符印攤 →';
+  }
   const count=inShop()?Rift.combinations(run).length:0;$('forge').textContent='合成表'+(count?' ('+count+')':'');
   if(trialName){
     $('regionName').textContent=trialName;$('routeCount').textContent=run.rangerTrial?e.name:'第 '+roundNumber()+' 戰';
@@ -1010,7 +1059,7 @@ function newRun(){
   effects.clear();
   hasRun=true;onHome=false;$('home').hidden=true;$('app').classList.remove('on-home');
   run=freshRun();run.journal=journal;Journal.equip(run,journal);battle=null;paused=false;practice=false;speed=1;sel=null;accum=0;
-  dismiss();setBook(true);commit(sidePathDemo?'已返回第七戰，可重新選路。':'已開始新挑戰。選購技能，準備迎戰晶甲蟲。');
+  dismiss();setBook(true);commit(sidePathDemo?'已返回第七戰，可重新選路。':'地窟蝠群正在逼近。');
   $('action').focus({preventScroll:true});
 }
 function goHome(){
@@ -1155,6 +1204,22 @@ function action(){
   beginBattle(false);
 }
 $('practice').onclick=()=>{if(practice)leavePractice();else beginBattle(true);};
+$('forkAction').onclick=()=>{
+  if(!inShop()||!Rift.opening(run)||!Opening.change(run))return;
+  sel=null;inspectOpen=false;commit();
+};
+$('compareFork').onclick=()=>{
+  if(!battle?.done||!Rift.opening(run))return;
+  const copy={...run,items:run.items.map(i=>({...i}))};
+  if(!Opening.change(copy))return;
+  const other=new Battle(copy),casts=battle.wardTicks;
+  let index=0;
+  while(!other.done){
+    while(index<casts.length&&casts[index]===other.tick){other.lightWard();index++;}
+    other.step();
+  }
+  $('comparison').textContent='同場試算 · '+(Opening.layout(copy).linked?'接上':'拆下')+'後，'+Opening.keyEvent(copy,other)+'餘 '+other.hp+' 生命（本場 '+battle.hp+'）。';
+};
 $('routeChoice').onclick=e=>{
   const route=e.target.closest('[data-route]')?.dataset.route;
   if(Rift.selectRoute(run,route))commit();
@@ -1168,11 +1233,11 @@ $('refresh').onclick=()=>{if(Rift.roll(run)){sel=null;commit('已刷新商店，
 $('speed').onclick=()=>{speed=speed===1?2:speed===2?4:1;render();};
 $('logButton').onclick=()=>{if(battle)showDialog('完整戰鬥紀錄','<div class="event-list">'+battle.log.map(row=>'<div><time>'+(row.t/10).toFixed(1)+' s</time>'+row.text+'</div>').join('')+'</div>');};
 function restartPrompt(){
-  const description=sidePathDemo?'返回第七戰的試玩起點，沿用此試玩存檔已解鎖的背包格。':'將從 8 金與普通輕斬重新出發，沿用已解鎖的背包格。';
+  const description=sidePathDemo?'返回第七戰的試玩起點，沿用此試玩存檔已解鎖的背包格。':'將帶著輕斬、火矢、分岔和 4 金重回蝠群前，沿用已解鎖的背包格。';
   showDialog('重新開始挑戰','<p>'+description+'</p><button id="confirmRestart" class="primary">重新開始</button>');
   $('confirmRestart').onclick=newRun;
 }
-$('board').onmouseleave=clearGhost;
+$('board').onmouseleave=()=>{clearGhost();if(!dragging&&Rift.opening(run))openingView.show(run,battle);};
 $('bookToggle').onclick=()=>setBook(!bookOpen);
 $('stow').onclick=()=>setBook(false);
 $('touchRotate').onclick=rotate;
@@ -1228,7 +1293,7 @@ resize();setBook(true);
 goHome();
 if(trialEntry==='watch')openWatchTrial();
 if(trialEntry==='ranger')openRangerTrial();
-if(sidePathDemo)enterGame();
+if(sidePathDemo||openingDemo)enterGame();
 function advanceBattle(ticks){
   for(let n=0;n<ticks&&!battle.done;n++)battle.step();
   if(battle.done){
