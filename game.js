@@ -9,16 +9,16 @@ function load(){
 }
 let run=load(), battle=null, sel=null, paused=false, practice=false, speed=1, dragging=false, grab=[0,0], modal='', accum=0;
 let bookOpen=true, gesture=null, suppressClick=false, statusTimer, inspectOpen=false;
-const compactLayout=matchMedia('(max-width: 700px), (max-width: 1100px) and (any-pointer: coarse)');
+const compactLayout=matchMedia('(max-width: 700px), (max-width: 1100px) and (any-pointer: coarse), (max-width: 1100px) and (orientation: portrait)');
 const inShop=()=>run.phase==='shop';
 function setBook(open){
   bookOpen=open;
   $('workbench').classList.toggle('stowed',!open);
   $('workbench').inert=!open;
   $('bookToggle').setAttribute('aria-expanded',String(open));
-  $('bookToggle').hidden=open&&!compactLayout.matches&&!battle;
+  $('bookToggle').hidden=open||!!battle?.done;
   $('bookToggle').setAttribute('aria-label',open?'收起符印冊':'打開符印冊');
-  if(!open){sel=null;inspectOpen=false;$('thread').hidden=true;renderInspector();}
+  if(!open){$('schedule').open=false;sel=null;inspectOpen=false;$('thread').hidden=true;renderInspector();}
 }
 function save(){if(run.phase==='battle')return;try{localStorage.setItem(saveKey,JSON.stringify(run));}catch{}}
 function info(text){
@@ -32,12 +32,7 @@ function selection(){
 }
 function pick(kind,n){const i=kind==='shop'?run.shop[n]:run.items.find(i=>i.uid===n);sel=i?{kind,n,rot:i.rot||0}:null;}
 function select(kind,n){
-  pick(kind,n);inspectOpen=false;setBook(true);render();
-  if(compactLayout.matches&&kind==='shop'&&!visibleInStage($('board'))) $('board').scrollIntoView({block:'center'});
-}
-function visibleInStage(el){
-  const bounds=el.getBoundingClientRect(),stage=$('stage').getBoundingClientRect();
-  return bounds.top>=stage.top&&bounds.bottom<=stage.bottom-$('action').offsetHeight-10;
+  pick(kind,n);inspectOpen=true;$('schedule').open=false;setBook(true);render();
 }
 function mini(id,rot=0){
   const {w,cells,ports}=geometry(id,rot);
@@ -46,19 +41,19 @@ function mini(id,rot=0){
       .map(([, ,dir])=>'<i class="socket p'+dir+'"></i>').join('');
     return '<span style="grid-column:'+(x+1)+';grid-row:'+(y+1)+'">'+sockets+'</span>';
   });
-  return '<span aria-hidden="true" class="tile-shape '+(defs[id].gem?'gem-shape':'')+'" style="--cols:'+w+'">'+squares.join('')+'</span>';
+  return '<span aria-hidden="true" class="tile-shape '+(defs[id].gem?'gem-shape':'')+'" style="--cols:'+w+';--rune:'+defs[id].color+'">'+squares.join('')+'</span>';
 }
 function button(label,fn,disabled=false){const b=document.createElement('button');b.textContent=label;b.disabled=disabled;b.onclick=fn;return b;}
 function showDialog(title,html,type='info'){
-  modal=type;$('dialogTitle').textContent=title;$('dialogBody').innerHTML=html;$('overlay').hidden=false;
-  $('thread').hidden=true;
+  modal=type;$('overlay').dataset.page=type;$('dialogTitle').textContent=title;$('dialogBody').innerHTML=html;$('overlay').hidden=false;
+  $('thread').hidden=true;$('schedule').open=false;
   $('overlay').querySelector('.dialog').scrollTop=0;$('close').focus({preventScroll:true});
 }
 function dismiss(){modal='';$('overlay').hidden=true;accum=0;showThread();}
 function openHelp(){
   const controls=compactLayout.matches?'先點選拼塊，再點「旋轉」或「詳情」。可在詳情裡鎖定或出售。':'拿起拼塊後按 R 旋轉，或按 Esc 放回。點選拼塊可查看數值、鎖定或出售。';
   const fusion=compactLayout.matches?'可拖疊兩件相容材料，或依次點選兩件材料，預覽合成。':'把相容的兩件材料拖到一起，放手可預覽合成。';
-  showDialog('操作說明','<ol class="how"><li>將攤上的符印拖入冊中購買。點價格可自動收納，也可先點符印再點空格。</li><li>'+controls+'兩個備用欄可暫存任意形狀。</li><li>將寶石邊緣的短線對準相容技能的接口。兩端相接時會亮起綠框，展開「技能施放順序」可查看已接通的寶石。</li><li>'+fusion+'兩件同名同階技能可升階。高級火矢配高級地裂可合成熔岩裂口，完整配方收錄在「合成」。</li><li>按「試演」可用目前的技能盤試打同一場敵人，結束後回到戰前整備。開戰後技能依各自的 CD 自動施放。暫停後按「前進 1 秒」，可逐步核對倒數和戰鬥紀錄。打贏前兩關可各選兩個相鄰格擴充。每四戰擊敗一名首領，可攜帶技能盤與金幣前往下一區，直至第十二戰。</li></ol><p>整備進度會儲存在此瀏覽器。戰鬥中重新開啟會回到戰前整備。</p>');
+  showDialog('操作說明','<ol class="how"><li>將攤上的符印拖入冊中購買。點價格可自動收納，也可先點符印再點空格。</li><li>'+controls+'兩個備用欄可暫存任意形狀。</li><li>將寶石邊緣的短線對準相容技能的接口。兩端相接時會亮起綠框，點符印冊頂部的「時序」可查看已接通的寶石。</li><li>'+fusion+'兩件同名同階技能可升階。高級火矢配高級地裂可合成熔岩裂口，完整配方收錄在「合成」。</li><li>按「試演」可用目前的技能盤試打同一場敵人，結束後回到戰前整備。開戰後技能依各自的 CD 自動施放。暫停後按「前進 1 秒」，可逐步核對倒數和戰鬥紀錄。打贏前兩關可各選兩個相鄰格擴充。每四戰擊敗一名首領，可攜帶技能盤與金幣前往下一區，直至第十二戰。</li></ol><p>整備進度會儲存在此瀏覽器。戰鬥中重新開啟會回到戰前整備。</p>');
 }
 function catalog(filter='全部',id=null){
   const filters=['全部','技能','寶石','合成'];
@@ -80,7 +75,7 @@ function catalog(filter='全部',id=null){
       (partners.length?'<div class="partner-list">可接通 '+partners.map(([k,x])=>'<button data-lookup="'+k+'">'+x.name+'</button>').join('')+'</div>':'')+
       (!d.gem&&d.min<3?'<p>兩枚同階'+d.name+'可合成下一階，最高為史詩。</p>':'')+recipeRows+track+'</div>';
   }
-  showDialog('符印圖鑑','<div class="folio-tabs">'+tabs+'</div>'+detail+'<div class="catalog-grid">'+grid+'</div>','catalog');
+  showDialog('符印圖鑑',detail+'<div class="catalog-grid">'+grid+'</div><div class="folio-tabs">'+tabs+'</div>','catalog');
   const body=$('dialogBody');
   if($('trackRecipe'))$('trackRecipe').onclick=()=>{
     run.tracked=run.tracked===id?null:id;save();render();catalog(filter,id);
@@ -91,42 +86,58 @@ function catalog(filter='全部',id=null){
 }
 function enemyBoard(){
   const root=$('enemyDeck');
-  root.hidden=!battle||battle.done;
+  root.hidden=!battle;
   if(root.hidden)return;
-  $('enemyLanes').replaceChildren();
-  for(let pos=0;pos<3;pos++){
-    const enemy=battle.enemies.find(e=>e.pos===pos);
-    const lane=document.createElement('div');
-    lane.className='enemy-lane';
-    const side=['左翼','中衛','右翼'][pos];
-    lane.innerHTML='<small>'+side+'</small>';
-    if(enemy){
-      const intent=button('',openIntel);
-      intent.dataset.intent=pos;
-      intent.innerHTML='<b>'+enemy.name+'</b><span></span><i><em></em></i>';
-      lane.append(intent);
-    }else lane.insertAdjacentHTML('beforeend','<span class="lane-empty">—</span>');
-    $('enemyLanes').append(lane);
+  const grid=$('enemyLanes');
+  grid.innerHTML=Array.from({length:15},(_,n)=>'<i class="intent-cell" aria-hidden="true" style="grid-area:'+(1+Math.floor(n/5))+' / '+(1+n%5)+'"></i>').join('');
+  for(const enemy of battle.enemies){
+    const attacks=enemy.wind?['basic','heavy']:['basic'];
+    for(const kind of attacks){
+      const tile=button('',openIntel);
+      tile.className='intent';tile.dataset.intent=enemy.pos;tile.dataset.kind=kind;
+      tile.style.gridArea=(kind==='heavy'?1:2)+' / '+(enemy.pos+2);
+      tile.innerHTML='<b>'+(kind==='heavy'?'重擊':'攻擊')+'</b><span></span><i><em></em></i>';
+      grid.append(tile);
+    }
   }
   updateIntents();
 }
 function updateIntents(){
-  if(!battle||battle.done)return;
+  if(!battle)return;
+  const alive=battle.enemies.filter(e=>e.hp>0).length;
+  $('foeCount').textContent=alive+' / '+battle.enemies.length;
   for(const node of $('enemyLanes').querySelectorAll('[data-intent]')){
     const e=battle.enemies.find(unit=>unit.pos===Number(node.dataset.intent));
-    const heavy=e.charge!==null;
-    const seconds=heavy?(e.charge-battle.tick)/10:e.remaining/((10-e.ice)*10);
-    const fraction=heavy?(e.charge-battle.tick)/e.wind:e.remaining/(e.cd*10);
-    node.title=e.name+'　生命 '+e.hp+' / '+e.max;
-    node.classList.toggle('charging',heavy&&e.hp>0);node.classList.toggle('defeated',e.hp===0);
-    node.querySelector('span').textContent=e.hp<=0?'已擊破':(heavy?'蓄力 ':'')+Math.max(0,seconds).toFixed(1)+' s';
-    node.querySelector('em').style.width=(e.hp<=0?0:100*Math.max(0,Math.min(1,1-fraction)))+'%';
+    const heavy=node.dataset.kind==='heavy',charging=heavy&&e.charge!==null;
+    const ticks=charging?e.charge-battle.tick:heavy?e.cool/(10-e.ice):e.remaining/(10-e.ice);
+    const duration=charging?e.wind:heavy?e.period:e.cd;
+    node.title=e.name+' · '+(heavy?'重擊':'普攻')+' · 生命 '+e.hp+' / '+e.max;
+    node.setAttribute('aria-label',node.title);
+    node.classList.toggle('charging',charging&&e.hp>0);node.classList.toggle('defeated',e.hp===0);
+    node.querySelector('b').textContent=charging?'蓄力':heavy?'重擊':'攻擊';
+    node.querySelector('span').textContent=e.hp<=0?'擊破':(Math.max(0,ticks)/10).toFixed(1)+'s';
+    node.querySelector('em').style.width=(e.hp<=0?0:100*Math.max(0,Math.min(1,1-ticks/duration)))+'%';
   }
 }
 let reportMetric='damage';
 function report(){
-  $('report').hidden=!battle?.done;
-  if($('report').hidden)return;
+  const complete=!!battle?.done, panel=$('report');
+  const opening=complete&&panel.hidden;
+  panel.hidden=!complete;
+  for(const [id,slot] of [['action','actionSlot'],['logButton','logSlot']]){
+    const dest=complete?$('reportFoot'):$(slot);
+    if($(id).parentElement!==dest)dest.append($(id));
+  }
+  for(const section of document.querySelectorAll('.topbar,#arena,#enemyDeck,#lower,#bookToggle,#inspector,.battle-controls'))section.inert=complete;
+  $('workbench').inert=complete||!bookOpen;
+  if(!complete)return;
+  if(opening){
+    $('reportPawn').dataset.foe=run.level;
+    $('reportPawn').replaceChildren($(battle.won?'hero':'intel').querySelector('.pawn').cloneNode(true));
+    $('action').focus({preventScroll:true});
+  }
+  $('reportRoute').innerHTML=Rift.region(run).foes.map((foe,n)=>'<span class="'+(n===run.level?'current':n<run.level?'past':'')+'" title="'+foe.name+'">'+(n<run.level?'✓':n===3?'◆':n+1)+'</span>').join('');
+
   $('reportRound').textContent=Rift.region(run).name+'　／　第 '+roundNumber()+' 戰';
   $('reportTitle').textContent=battle.won?'封印奪回':'挑戰失利';
   $('reportTime').textContent=(battle.tick/10).toFixed(1)+' 秒';
@@ -400,7 +411,7 @@ function renderBoard(){
       const first=g.cells.slice().sort((a,b)=>a[1]-b[1]||a[0]-b[0])[0];
       const leading=first[0]===offset[0]&&first[1]===offset[1];
       cell.className='cell item'+(leading?'':' continue')+(linked.has(i.uid)?' linked':'')+(sel?.kind==='item'&&sel.n===i.uid?' sel':'');
-      cell.title=d.name+' · '+ranks[i.rank];
+      cell.style.setProperty('--rune',d.color);cell.title=d.name+' · '+ranks[i.rank];
       cell.classList.toggle('gem',d.gem);
       if(leading)cell.innerHTML='<span class="coord">'+String.fromCharCode(65+x)+(y+1)+'</span><b class="piece-name">'+d.name+'</b>'+(i.locked?'<small>▣</small>':'');
       for(const [a,b,dir] of g.ports)if(a===offset[0]&&b===offset[1])cell.insertAdjacentHTML('beforeend','<i class="socket p'+dir+'"></i>');
@@ -461,8 +472,6 @@ function renderInspector(){
   $('touchRotate').hidden=!inShop();
   $('touchInspect').setAttribute('aria-expanded',String(compact&&inspectOpen));
   root.hidden=!i||!bookOpen||(compact&&!inspectOpen);
-  const peek=$('peek');
-  peek.hidden=!compact||!i||!bookOpen||!inShop();
   if(!i||!bookOpen){root.replaceChildren();return;}
   const d=defs[i.id],links=Rift.links(run);
   let gems=sel.kind==='item'?links.get(i.uid)||[]:[];
@@ -480,10 +489,6 @@ function renderInspector(){
   }
   if(gems.length)describe+=' 已接'+gems.map(g=>defs[g.id].name).join('、')+'。';
   if(host)describe+=' 已接通'+defs[host.id].name+'。';
-  if(!peek.hidden){
-    const timings=d.gem?'接通 '+d.tag:'首發 '+(first/10)+' 秒　'+(d.cd?'CD '+d.cd/10+' 秒':'每戰一次');
-    peek.innerHTML='<strong>'+d.name+' '+mini(i.id,sel.rot)+'</strong><small>'+timings+'</small>';
-  }
   if(root.hidden){root.replaceChildren();return;}
   root.innerHTML='<span class="eyebrow">'+tags.join('　·　')+'</span><h3>'+d.name+'　'+mini(i.id,sel.rot)+'</h3>'+
     (d.gem?'<div class="timings"><span>相容技能<b>'+d.tag+'</b></span></div>':'<div class="timings"><span>首次施放<b>'+(first/10).toFixed(1)+' s</b></span><span>循環 CD<b>'+(d.cd?(d.cd/10).toFixed(1)+' s':'每戰一次')+'</b></span></div>')+
@@ -514,10 +519,10 @@ function renderInspector(){
 function renderMarket(){
   const fighting=!!battle;
   $('lower').hidden=fighting;
-  $('odds').textContent='刷新機率　'+Rift.rollOdds(run).join(' / ')+' %';
+  $('odds').innerHTML='ⓘ '+Rift.rollOdds(run).map(p=>'<span>'+p+'%</span>').join(' ');
   $('refresh').disabled=!inShop()||run.gold<1||run.shop.every(o=>o?.pinned);$('logButton').hidden=!fighting;
   const root=$('stock');
-  if(fighting){syncShopJump();return;}
+  if(fighting)return;
   root.replaceChildren();
   run.shop.forEach((o,n)=>{
     if(!o){const sold=document.createElement('div');sold.className='sold';sold.textContent='已售出';root.append(sold);return;}
@@ -526,26 +531,36 @@ function renderMarket(){
     card.onclick=()=>select('shop',n);card.onkeydown=e=>{if(e.key==='Enter')select('shop',n);};
     const paired=Rift.shopPairs(run,n).length>0;
     const tracked=Rift.recipes.find(r=>r[2]===run.tracked)?.slice(0,2).includes(o.id);
-    card.dataset.rank=o.rank;
+    if(paired||tracked||o.pinned)card.dataset.flag='';
+    card.dataset.rank=o.rank;card.style.setProperty('--rune',d.color);
     card.innerHTML='<small class="stock-rank">'+(o.pinned?'已預留':paired?'可合成':tracked?'配方材料':ranks[o.rank])+'</small>'+mini(o.id)+'<h3>'+d.name+'</h3><small class="offer-timing">'+(d.gem?d.tag+'輔助':d.cd?'CD '+d.cd/10+' 秒':'每戰一次')+'</small>';
     const buy=button('',()=>{},!inShop()||run.gold<o.price);
-    buy.className='buy-price';buy.textContent=(o.sale?'半價 ':'')+o.price+' 金';
+    buy.className='buy-price';buy.textContent=(o.sale?'半價 ':'')+o.price;
     buy.title='購買'+d.name+'（'+o.price+' 金）';buy.setAttribute('aria-label',buy.title);
     buy.onclick=e=>{e.stopPropagation();purchase(n);};card.append(buy);root.append(card);
   });
-  syncShopJump();
+}
+function showImpact(id,hp){
+  const unit=$(id),last=Number(unit.dataset.hp);
+  unit.dataset.hp=hp;
+  if(!battle||!(last>hp))return;
+  const hit=document.createElement('span');hit.className='hit-number';hit.textContent='−'+(last-hp);
+  unit.querySelector('.hit-number')?.remove();unit.append(hit);
+  hit.onanimationend=()=>hit.remove();
 }
 function syncVitals(){
   const hp=battle?battle.hp:run.hp;
+  showImpact('hero',hp);
   $('healthVal').textContent=hp+' / 30';$('blockVal').textContent='格擋 '+(battle?.block??0);
   const units=Rift.encounter(run).units;
   const max=units.reduce((sum,u)=>sum+u[2],0);
   const enemyHP=battle?battle.enemies.reduce((sum,e)=>sum+e.hp,0):max;
+  showImpact('intel',enemyHP);
   $('enemyFill').style.width=100*enemyHP/max+'%';$('enemyHP').textContent=enemyHP+' / '+max;
   const count=battle?battle.enemies.filter(e=>e.hp>0).length:units.length;
   $('enemyCount').textContent=count+' 名敵人';
   const energy=battle?.energy??run.energy??5;
-  $('energy').textContent='靈火 '+energy+' / 5';
+  $('energy').textContent=energy+' / 5';$('ward').setAttribute('aria-label','苔燈靈護身，剩餘靈火 '+energy+' / 5');
   $('ward').disabled=!!battle&&(paused||battle.done||energy<=0||battle.block>=15);
   $('healthFill').style.width=(hp/30*100)+'%';
   $('clockTag').textContent=battle?(battle.tick/10).toFixed(1)+' s':'';
@@ -606,8 +621,9 @@ function render(){
   renderSchedule();
   const e=Rift.encounter(run);$('enemyTitle').textContent=e.name;
   $('regionName').textContent=Rift.region(run).name;document.title='裂印 · '+Rift.region(run).name;
-  $('app').dataset.region=run.region??0;
-  $('route').innerHTML='<b>'+roundNumber()+' / 12</b>'+encounters.map((v,n)=>(n?'<span class="route-line"></span>':'')+'<span class="route-step '+(n===run.level?'on':n<run.level?'past':'')+'"><i></i><span>'+['入口','蝠群','石廊','首領'][n]+'</span></span>').join('');
+  $('app').dataset.region=run.region??0;$('arena').dataset.foe=run.level;
+  $('routeCount').textContent=roundNumber()+' / 12';
+  $('atlas').hidden=!!battle;$('wallet').hidden=!!battle;
   syncVitals();
   $('gold').textContent=run.gold;
   const used=run.items.filter(i=>i.x!=null).reduce((n,i)=>n+geometry(i.id,i.rot).cells.length,0);
@@ -616,7 +632,7 @@ function render(){
   $('action').disabled=run.phase==='expand';
   $('action').textContent=battle?(battle.done?(battle.won?'領取戰果　→':'查看戰果　→'):paused?'▶　繼續':'Ⅱ　暫停'):run.phase==='expand'?'選擇擴充格 ×'+run.expansion:run.phase==='won'?'章節完成　✓':run.phase==='lost'?'重新挑戰':'▶　開始戰鬥';
   if(practice&&battle.done)$('action').textContent='返回整備';
-  $('forge').disabled=!inShop();const count=Rift.combinations(run).length;$('forge').textContent='◇　合成'+(count?' ('+count+')':'');
+  $('forge').disabled=!inShop();const count=Rift.combinations(run).length;$('forge').textContent='合成'+(count?' ('+count+')':'');
   renderBoard();renderReserve();renderInspector();renderMarket();enemyBoard();report();showThread();
 }
 function outcome(){
@@ -637,9 +653,9 @@ function newRun(){run=Rift.fresh();battle=null;paused=false;practice=false;speed
 function beginBattle(trial){
   if(!inShop()||modal)return;
   save();practice=trial;reportMetric='damage';run.phase='battle';battle=new Battle(run);
-  paused=false;accum=0;sel=null;setBook(true);render();
+  paused=false;accum=0;sel=null;$('schedule').open=false;setBook(true);render();
   if(compactLayout.matches)$('stage').scrollTop=0;
-  info(trial?'試演開始。結束後可返回整備，調整配置再試。':'戰鬥進行中。技能會按各自的冷卻自動發動。');
+  clearTimeout(statusTimer);$('status').classList.remove('show');
 }
 function leavePractice(){
   run.phase='shop';practice=false;battle=null;paused=false;accum=0;sel=null;
@@ -665,6 +681,7 @@ function action(){
 $('practice').onclick=()=>{if(practice)leavePractice();else beginBattle(true);};
 $('route').onclick=itinerary; $('atlas').onclick=()=>catalog();$('ward').onclick=wardAction;
 $('odds').onclick=()=>showDialog('刷新機率',Rift.rollOdds(run).map((pct,n)=>'<div class="recipe"><b>'+ranks[n]+'</b><span>'+pct+'%</span></div>').join('')+'<p>每次刷新花費 1 金，並有 15% 機會讓一件新商品半價。可在商品詳情中預留符印。</p>');
+$('enemyInfo').onclick=openIntel;
 $('action').onclick=action;$('forge').onclick=()=>openForge();$('intel').onclick=openIntel;
 $('close').onclick=dismiss;$('overlay').onclick=e=>{if(e.target===$('overlay'))dismiss();};
 $('refresh').onclick=()=>{if(Rift.roll(run)){sel=null;commit('已刷新商店，花費 1 金。');}};
@@ -675,34 +692,22 @@ $('board').onmouseleave=clearGhost;
 $('bookToggle').onclick=()=>setBook(!bookOpen);
 $('stow').onclick=()=>setBook(false);
 $('touchRotate').onclick=rotate;
-$('peek').onclick=()=>{inspectOpen=true;renderInspector();};
-$('touchInspect').onclick=()=>{inspectOpen=!inspectOpen;renderInspector();};
+$('touchInspect').onclick=()=>{inspectOpen=true;renderInspector();};
 $('touchClear').onclick=()=>{sel=null;inspectOpen=false;render();};
-function shopInView(){
-  const stock=$('stock').getBoundingClientRect(),footer=document.querySelector('.battle-controls').getBoundingClientRect();
-  return stock.top>=0&&stock.bottom<=footer.top+2;
-}
-function syncShopJump(){
-  const jump=$('shopJump');
-  jump.hidden=!compactLayout.matches||!inShop();
-  if(!jump.hidden)jump.textContent=shopInView()?'符印冊 ↑':'符印攤 ↓';
-}
-$('stage').addEventListener('scroll',syncShopJump,{passive:true});
-$('shopJump').onclick=()=>{
-  if(shopInView()){
-    setBook(true);$('workbench').scrollIntoView({block:'start'});
-  }else $('stage').scrollTop=$('stage').scrollHeight;
-  syncShopJump();
-};
-
+$('schedule').addEventListener('toggle',()=>{
+  if($('schedule').open){inspectOpen=false;sel=null;renderInspector();showThread();}
+});
+document.addEventListener('pointerdown',ev=>{
+  if($('schedule').open&&!ev.target.closest('#schedule'))$('schedule').open=false;
+});
 $('hero').onclick=()=>setBook(!bookOpen);
 $('menu').onclick=()=>{
   showDialog('遊戲選單','<div class="menu-options"><button id="menuAtlas">符印圖鑑</button><button id="help">操作說明</button><button id="restart">重新開始挑戰</button></div>');
   $('menuAtlas').onclick=()=>catalog();$('help').onclick=openHelp;$('restart').onclick=restartPrompt;
 };
 document.addEventListener('keydown',e=>{
-  if(e.key==='Escape'){if(gesture){finishGesture(true);return;}if(modal)dismiss();else{sel=null;render();}return;}
-  if(modal||e.repeat)return;
+  if(e.key==='Escape'){if(gesture){finishGesture(true);return;}if(modal)dismiss();else{$('schedule').open=false;sel=null;render();}return;}
+  if(modal||e.repeat||battle?.done)return;
   if(e.key.toLowerCase()==='r')rotate();
   if(!dragging&&e.key.toLowerCase()==='b')setBook(!bookOpen);
   if(e.code==='Space'&&!dragging&&e.target.tagName!=='BUTTON'){e.preventDefault();action();}
@@ -713,31 +718,21 @@ function resize(){
   $('stage').classList.toggle('compact',compact);
   const scale=Math.min(innerWidth/1440,innerHeight/810);
   $('app').style.transform=compact?'none':'translate(-50%,-50%) scale('+scale+')';
-  setBook(bookOpen);renderInspector();syncShopJump();
-}
-function scrollWhileDragging(){
-  if(!dragging||!compactLayout.matches)return;
-  const stage=$('stage'),y=gesture.lastY;
-  const before=stage.scrollTop;
-  if(y<55)stage.scrollTop-=Math.ceil((55-y)/4);
-  if(y>stage.clientHeight-100)stage.scrollTop+=Math.ceil((y-stage.clientHeight+100)/5);
-  if(before!==stage.scrollTop)trackPointer(gesture.lastX,y);
+  setBook(bookOpen);renderInspector();showThread();
 }
 addEventListener('resize',resize);compactLayout.addEventListener('change',resize);
-$('schedule').open=!compactLayout.matches;
+$('schedule').open=false;
 resize();setBook(true);
 render();if(run.phase==='expand')info('點選符印冊的亮色格，擴充容量。');outcome();
 function advanceBattle(ticks){
   for(let n=0;n<ticks&&!battle.done;n++)battle.step();
   if(battle.done){
     render();
-    if(compactLayout.matches&&!modal)$('report').scrollIntoView({block:'nearest'});
   }else syncClocks();
 }
 $('stepBattle').onclick=()=>{if(battle&&!battle.done&&paused&&!modal)advanceBattle(10);};
 let prev=performance.now();
 function frame(now){
-  scrollWhileDragging();
   const delta=Math.min(200,now-prev);prev=now;
   if(battle&&!battle.done&&!paused&&!modal){
     accum+=delta*speed;
