@@ -4,6 +4,12 @@ const Rift = (() => {
   const dirs = [[0,-1],[1,0],[0,1],[-1,0]];
   const ranks = ['普通','高級','稀有','史詩','傳說'];
   const prices = [2,3,5,7,0];
+  const oddsByRound = [
+    [75,25,0,0],[70,27,3,0],[65,30,5,0],[60,31,8,1],
+    [57,32,10,1],[54,33,11,2],[51,34,12,3],[48,35,13,4],
+    [45,35,15,5],[42,35,17,6],[39,35,19,7],[36,35,21,8]
+  ];
+  const rollOdds=s=>oddsByRound[(s.region??0)*4+s.level];
   const ink = {steel:'#c1cbc3',fire:'#e49c69',ice:'#8fc2d3',earth:'#c8b886',gem:'#a8cfa4',light:'#d7ce88'};
   function skill(name,mark,element,shape,first,cd,values,desc,tag='',ports=[],min=0) {
     return {name,mark,color:ink[element],shape,first,cd,values,desc,tag,ports,min,gem:false};
@@ -39,6 +45,23 @@ const Rift = (() => {
     {name:'裂甲像',hint:'裂岩重擊',units:[['裂甲像',1,24,14,60,3,34,8,70,9]]},
     {name:'苔門石衛',hint:'石衛重擊',units:[['苔門石衛',1,28,12,72,4,40,10,80,12],['右晶屑',2,2,48,48,6]]}
   ];
+  const regions=[
+    {name:'苔門地窟',foes:encounters},
+    {name:'沉鐘迴廊',foes:[
+      {name:'鐘殼蟲',units:[['鐘殼蟲',1,23,24,32,4],['鈴晶',0,5,46,58,3]]},
+      {name:'殘響蝠群',units:[['殘響蝠',1,24,25,35,4],['左鈴晶',0,5,34,45,3],['右鈴晶',2,5,43,45,3]]},
+      {name:'鳴鐘像',units:[['鳴鐘像',1,34,18,55,4,33,12,65,11]]},
+      {name:'守鐘人',units:[['守鐘人',1,40,19,62,5,40,14,72,13],['回聲晶',2,8,42,52,4]]}
+    ]},
+    {name:'白枝祭壇',foes:[
+      {name:'白枝甲蟲',units:[['白枝甲蟲',1,30,24,34,5],['芽晶',2,7,43,48,4]]},
+      {name:'棲枝夜蝠',units:[['棲枝夜蝠',1,32,23,35,5],['左芽晶',0,6,35,43,4],['右芽晶',2,6,47,43,4]]},
+      {name:'裂根古像',units:[['裂根古像',1,44,16,51,5,32,13,68,13],['根晶',0,6,47,52,4]]},
+      {name:'白枝祭守',units:[['白枝祭守',1,52,20,62,5,36,15,72,15],['左根晶',0,7,42,52,4],['右根晶',2,7,49,52,4]]}
+    ]}
+  ];
+  const region=s=>regions[s.region??0];
+  const encounter=s=>region(s).foes[s.level];
   const key=(x,y)=>x+','+y;
   function geometry(id,rot=0) {
     const d=defs[id]; let w=d.shape[0].length,h=d.shape.length;
@@ -51,14 +74,17 @@ const Rift = (() => {
     }
     return {cells,ports,w,h};
   }
-  function page(level) {
-    return pages[level].map(id=>offer(id,level===2&&['frost','shield'].includes(id)?1:defs[id].min));
+  function page(level,region=0) {
+    return pages[level].map(id=>{
+      const floor=level===2&&['frost','shield'].includes(id)?1:defs[id].min;
+      return offer(id,defs[id].gem?floor:Math.max(floor,region));
+    });
   }
   function offer(id,rank,sale=false) {
     return {id,rank,price:sale?Math.floor(prices[rank]/2):prices[rank],sale};
   }
   function fresh() {
-    return {level:0,hp:30,gold:8,phase:'shop',expansion:0,nextId:2,
+    return {region:0,level:0,hp:30,gold:8,energy:5,phase:'shop',expansion:0,nextId:2,
       open:['0,0','1,0','2,0','0,1','1,1','2,1'],items:[{uid:1,id:'slash',rank:0,rot:0,x:0,y:0,resale:0,locked:false}],shop:page(0)};
   }
   function occupies(i,x,y) {
@@ -86,16 +112,16 @@ const Rift = (() => {
     Object.assign(item,pos); s.nextId++; s.gold-=o.price; s.shop[n]=null;s.items.push(item);return item;
   }
   function roll(s) {
-    if(s.phase!=='shop'||s.gold<1) return false;
-    const sale=Math.random()<0.15?Math.floor(Math.random()*4):-1;
-    s.shop=Array.from({length:4},(_,n)=>{
-      const p=Math.random(), rank=p<.65?0:p<.95?1:2;
+    if(s.phase!=='shop'||s.gold<1||s.shop.every(o=>o?.pinned)) return false;
+    const slots=s.shop.map((o,n)=>o?.pinned?-1:n).filter(n=>n>=0);
+    const sale=Math.random()<0.15?slots[Math.floor(Math.random()*slots.length)]:-1;
+    s.shop=s.shop.map((old,n)=>{
+      if(old?.pinned)return old;
+      let p=Math.random()*100;
+      const rank=rollOdds(s).findIndex(weight=>(p-=weight)<0);
       const pool=Object.keys(defs).filter(id=>defs[id].gem?defs[id].min===rank:defs[id].min<=rank);
       return offer(pool[Math.floor(Math.random()*pool.length)],rank,n===sale);
     });
-    if(s.level===0&&!s.shop.some(o=>o.price<=3&&['fire','frost','slash','fissure','bash'].includes(o.id))){
-      s.shop[0]=offer('fire',0,sale===0);
-    }
     s.gold--;return true;
   }
   function combinations(s) {
@@ -119,6 +145,26 @@ const Rift = (() => {
     const pos=locate(s,out,[au,bu]);if(!pos)return false;
     s.items=s.items.filter(i=>i.uid!==au&&i.uid!==bu);s.nextId++;
     Object.assign(out,pos);s.items.push(out);return out;
+  }
+  function shopIngredient(s,n) {
+    const o=s.shop[n];
+    return {...o,uid:s.nextId,rot:0,x:null,y:null,resale:Math.floor(o.price/2)};
+  }
+  function shopPairs(s,n) {
+    if(s.phase!=='shop'||!s.shop[n])return [];
+    const incoming=shopIngredient(s,n);
+    return combinations({...s,items:[...s.items,incoming]})
+      .filter(c=>c.b.uid===incoming.uid).map(c=>({...c,slot:n}));
+  }
+  function buyMerged(s,n,uid) {
+    const o=s.shop[n];
+    if(!o||s.gold<o.price||!shopPairs(s,n).some(c=>c.a.uid===uid))return false;
+    const incoming=shopIngredient(s,n);
+    const draft={...s,items:[...s.items,incoming],nextId:s.nextId+1};
+    const out=merge(draft,uid,incoming.uid);
+    if(!out)return false;
+    s.items=draft.items;s.nextId=draft.nextId;s.shop[n]=null;s.gold-=o.price;
+    return out;
   }
   function links(s) {
     const map=new Map();
@@ -147,8 +193,17 @@ const Rift = (() => {
     s.gold+=s.level===3?8:5;
     s.hp=s.level===3?30:Math.min(30,s.hp+6);
     if(s.level===3){s.phase='won';return;}
-    s.level++; s.shop=page(s.level);
+    s.level++; s.shop=page(s.level,s.region).map((next,n)=>s.shop[n]?.pinned?s.shop[n]:next);
     s.expansion=s.level<=2?2:0;s.phase=s.expansion?'expand':'shop';
   }
-  return {defs,dirs,ranks,prices,recipes,encounters,key,fresh,geometry,occupies,fits,locate,buy,roll,combinations,merge,links,expand,total};
+  function delve(s){
+    const next=(s.region??0)+1;
+    if(s.phase!=='won'||s.level!==3||next>=regions.length)return false;
+    s.region=next;s.level=0;s.energy=5;
+    s.shop=page(0,next).map((o,n)=>s.shop[n]?.pinned?s.shop[n]:o);
+    s.expansion=Math.min(2,25-s.open.length);
+    s.phase=s.expansion?'expand':'shop';
+    return true;
+  }
+  return {defs,dirs,ranks,prices,rollOdds,recipes,encounters,regions,region,encounter,delve,key,fresh,geometry,occupies,fits,locate,buy,roll,combinations,merge,shopPairs,buyMerged,links,expand,total};
 })();

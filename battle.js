@@ -3,7 +3,7 @@ class Battle {
   constructor(run) {
     this.tick=0;this.hp=run.hp;this.block=0;this.dodge=null;this.mirrors=[];this.waves=[];this.traps=[];
     this.log=[];this.hits=[];this.done=false;this.won=false;
-    this.enemies=Rift.encounters[run.level].units.map(([name,pos,hp,first,cd,hit,start,wind,period,heavy])=>({
+    this.enemies=Rift.encounter(run).units.map(([name,pos,hp,first,cd,hit,start,wind,period,heavy])=>({
       name,pos,hp,max:hp,first,cd,hit,remaining:first*10,cool: start==null?Infinity:start*10,wind,period,heavy,charge:null,redirect:null,ice:0,thaw:0
     }));
     const connections=Rift.links(run);
@@ -13,6 +13,8 @@ class Battle {
       const d=Rift.defs[i.id],first=d.first-(gems.includes('early')?6:0);
       return {...i,gems,first,next:first,last:-1,spent:false};
     });
+    this.stats=new Map(this.skills.map(s=>[s.uid,{id:s.id,name:Rift.defs[s.id].name,rank:s.rank,damage:0,guard:0,casts:0}]));
+    this.energy=run.energy??5;this.lastWard=-Infinity;
     this.record('戰鬥開始');this.resolve();
   }
   record(text){this.log.push({t:this.tick,text});}
@@ -21,8 +23,19 @@ class Battle {
     return (interrupt&&alive.find(e=>e.charge!==null&&e.redirect===null))||alive[0];
   }
   neighbors(e){return this.enemies.filter(j=>j.hp>0&&Math.abs(j.pos-e.pos)===1).sort((a,b)=>a.pos-b.pos);}
-  harm(e,n,label) {
+  tally(source,metric,amount){
+    const key=source?.uid??source;
+    if(!this.stats.has(key))this.stats.set(key,{name:key,damage:0,guard:0,casts:0});
+    this.stats.get(key)[metric]+=amount;
+  }
+  lightWard(){
+    if(this.done||this.energy<1||this.block>=15)return false;
+    this.energy--;this.lastWard=this.tick;this.tally('苔燈靈','casts',1);
+    this.record('苔燈靈 · 護身');this.shield(4,'苔燈靈');return true;
+  }
+  harm(e,n,label,source) {
     if(!e||e.hp<=0)return;
+    this.tally(source??label,'damage',Math.min(e.hp,n));
     e.hp=Math.max(0,e.hp-n);this.record(label+' → '+e.name+' −'+n);
     this.hits.push({t:this.tick,pos:e.pos,n,label});
   }
@@ -31,44 +44,45 @@ class Battle {
     if(!e||e.hp<=0||e.charge===null||e.redirect!==null)return false;
     const neighbor=this.neighbors(e)[0];
     if(redirect&&!s.spent&&neighbor) {
-      e.redirect=neighbor;s.spent=true;this.record('倒戈 · '+e.name+' 轉向 '+neighbor.name);
+      e.redirect=neighbor;e.redirectSkill=s;s.spent=true;this.record('倒戈 · '+e.name+' 轉向 '+neighbor.name);
     }else{
       e.charge=null;e.cool=e.period*10;this.record('打斷 · '+e.name);
     }
     return true;
   }
-  shield(n){this.block=Math.min(15,this.block+n);this.record('格擋 +'+n);}
+  shield(n,source){this.tally(source,'guard',Math.min(15-this.block,n));this.block=Math.min(15,this.block+n);this.record('格擋 +'+n);}
   cast(s) {
     const d=Rift.defs[s.id],val=d.values[s.rank],has=id=>s.gems.includes(id);
     const e=this.target(['bash','fist'].includes(s.id));
     if(!e)return;
+    this.tally(s,'casts',1);
     s.last=this.tick;s.next=d.cd?this.tick+d.cd:Infinity;
     switch(s.id) {
-      case 'focus':case 'shield':this.shield(val);break;
+      case 'focus':case 'shield':this.shield(val,s);break;
       case 'dodge':
         this.dodge={value:Math.max(val,this.dodge?.value||0),until:this.tick+20};this.record('側閃就緒');break;
       case 'mirror':
-        this.shield(6);this.mirrors.push({s,until:this.tick+30});break;
+        this.shield(6,s);this.mirrors.push({s,until:this.tick+30});break;
       case 'fire':case 'frost':
         if(has('trap')) {
           this.traps=this.traps.filter(v=>v.s.uid!==s.uid);
           this.traps.push({s,e,n:val+2,until:this.tick+30});this.record(d.name+' · 設下伏擊');
         }else{
           const targets=has('fork')?[e,...this.neighbors(e).slice(0,1)]:[e];
-          for(const j of targets){this.harm(j,has('fork')?Math.round(val*.6):val,d.name);if(s.id==='frost')this.freeze(j);}
+          for(const j of targets){this.harm(j,has('fork')?Math.round(val*.6):val,d.name,s);if(s.id==='frost')this.freeze(j);}
         }
         break;
       case 'lava':
-        this.harm(e,5,d.name);this.waves.push({at:this.tick+15,s,e});break;
+        this.harm(e,5,d.name,s);this.waves.push({at:this.tick+15,s,e});break;
       case 'fissure':
-        this.harm(e,val,d.name);for(const j of this.neighbors(e))this.harm(j,s.rank===3?3:2,d.name);break;
+        this.harm(e,val,d.name,s);for(const j of this.neighbors(e))this.harm(j,s.rank===3?3:2,d.name,s);break;
       case 'bash':case 'fist':{
         const charging=e.charge!==null&&e.redirect===null;
-        this.harm(e,val,d.name);
-        if(charging&&s.id==='fist')for(const j of this.neighbors(e))this.harm(j,3,d.name);
+        this.harm(e,val,d.name,s);
+        if(charging&&s.id==='fist')for(const j of this.neighbors(e))this.harm(j,3,d.name,s);
         if(charging)this.stop(e,s,has('turn'));break;
       }
-      default:this.harm(e,val,d.name);
+      default:this.harm(e,val,d.name,s);
     }
   }
   attack(e,n,redirect) {
@@ -76,10 +90,10 @@ class Battle {
     for(const trap of this.traps.filter(t=>t.e===e)) {
       if(e.hp<=0)break;
       this.traps=this.traps.filter(t=>t!==trap);
-      this.harm(e,trap.n,'伏擊');if(trap.s.id==='frost')this.freeze(e);
+      this.harm(e,trap.n,'伏擊',trap.s);if(trap.s.id==='frost')this.freeze(e);
     }
     if(e.hp<=0)return;
-    if(redirect){this.harm(redirect,n,'倒戈');return;}
+    if(redirect){this.harm(redirect,n,'倒戈',e.redirectSkill);return;}
     const damage=Math.max(0,n-(this.dodge?.value||0));
     this.dodge=null;
     const absorbed=Math.min(this.block,damage);
@@ -89,8 +103,8 @@ class Battle {
     if(absorbed&&this.hp>0) {
       const mirrors=this.mirrors;this.mirrors=[];
       for(const {s} of mirrors) {
-        const echo=s.gems.includes('echo');this.harm(e,echo?2:4,'霜鏡');
-        if(echo)for(const j of this.neighbors(e))this.harm(j,2,'迴響');
+        const echo=s.gems.includes('echo');this.harm(e,echo?2:4,'霜鏡',s);
+        if(echo)for(const j of this.neighbors(e))this.harm(j,2,'迴響',s);
       }
     }
   }
@@ -105,7 +119,7 @@ class Battle {
     for(const w of this.waves.filter(w=>w.at===t)) {
       const area=w.s.gems.includes('quake');
       const targets=area?[w.e,...this.neighbors(w.e)]:[w.e];
-      for(const j of targets)this.harm(j,area?2:4,'裂口餘波');
+      for(const j of targets)this.harm(j,area?2:4,'裂口餘波',w.s);
       if(w.s.gems.includes('interrupt')&&!w.s.spent)
         w.s.spent=targets.some(e=>this.stop(e,w.s,false));
     }

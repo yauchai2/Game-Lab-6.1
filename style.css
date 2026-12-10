@@ -150,3 +150,125 @@ button{font:inherit;cursor:pointer;color:inherit;background:none;border:0;paddin
   .compact #touchTools{gap:3px}
   .compact #touchTools button{font-size:13px}
 }
+
+/* The field journal stays open beside the arena during a duel. */
+.book{height:548px;top:89px}
+#wardRow{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:0 2px 7px;margin-bottom:6px;border-bottom:1px solid #7c705744}
+#ward{display:flex;gap:7px;align-items:center;padding:2px 5px 2px 0;font:700 15px var(--serif);color:#365540}
+.lamp-mark{display:grid;place-items:center;width:28px;height:28px;background:#344f3b;color:#ffe19b;border:1px solid #ac9c68;border-radius:50%;font:25px/1 Georgia,serif}
+#energy{font:12px var(--sans);color:#534f3d}
+.fighting #ward:not(:disabled) .lamp-mark{box-shadow:0 0 10px #d3ac54}
+.cell.fired{box-shadow:inset 0 0 16px #fff8a9;filter:brightness(1.23)}
+.rank-mark{position:absolute;left:3px;top:-1px;letter-spacing:1px;color:#4a3a20;font:900 13px Georgia,serif}
+.cell.ingredient,#reserve button.ingredient{outline:2px dashed #7a550f;outline-offset:-3px;background-color:#eacea1}
+.enemy-vitals{position:absolute;left:678px;top:522px;width:98px;font:600 13px/1.1 monospace;text-align:center;text-shadow:0 1px 4px #311f16,0 0 2px #24160e}
+.enemy-vitals .health-track i{background:#e19a81}
+#enemyDeck,#report{color:#f4e8c9;background:linear-gradient(116deg,#21372ff5,#192c25f5);border:1px solid #abaa8073;box-shadow:0 8px 30px #0b1c224d}
+#enemyDeck{position:absolute;left:384px;top:140px;width:395px;padding:12px 16px;border-radius:4px 17px 4px 4px;z-index:1}
+#enemyDeck header,#report header,.folio-detail header{display:flex;align-items:center;justify-content:space-between;gap:8px}
+#enemyDeck h2{font:600 17px var(--serif);letter-spacing:2px;margin:0}
+#enemyDeck header>span,#reportTime{color:#d2d1b7;font:12px var(--sans)}
+#enemyLanes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-top:7px}
+.enemy-lane{background:#ffffff08;border:1px solid #b4bd9329;text-align:center;padding:3px}
+.enemy-lane>small{font-size:10px;color:#b3c4b2;letter-spacing:2px}
+.enemy-lane button,.lane-empty{display:block;width:100%;min-height:42px;padding:2px;font-size:13px;line-height:1.3}
+.lane-empty{color:#929f87;padding-top:9px}
+.enemy-lane button span{display:block;color:#e9d394;font:12px monospace}
+.enemy-lane i,.enemy-lane em,.tally-bar,.tally-bar i{display:block;height:3px;background:#8fa28c48}
+.enemy-lane i{margin:4px 6px 0}.enemy-lane em{background:#dbbd84}
+.enemy-lane .charging{background:#9351348c}.enemy-lane .defeated{opacity:.55}
+.stall{bottom:22px;padding:11px 19px 8px;background:linear-gradient(180deg,#13281fe8,#192b21fa);border:1px solid #bac3996b;border-radius:5px 20px 6px 6px;box-shadow:0 6px 24px #14251e55}
+.stall-head{margin:0;border-bottom:1px solid #c3bd8c45;padding-bottom:4px}
+.stall-head button{min-height:32px;border:1px solid #b4bd9247}
+#odds{display:block;margin:3px 0 0 auto;color:#bdc9b3;font:13px var(--sans);letter-spacing:.3px}
+#stock{gap:9px;padding-top:7px}
+.card,.sold{isolation:isolate;height:121px;background:linear-gradient(180deg,#eef3b809,#263f2f70);border-bottom:2px solid #acb6a059;border-radius:4px}
+.card[data-rank="1"]{border-color:#93b885}.card[data-rank="2"]{border-color:#89c5da}.card[data-rank="3"]{border-color:#c9a7d8}
+.card.selected{background:#cfddac29;outline:1px solid #c4d38c}
+.card .stock-rank{position:absolute;top:4px;left:5px;color:#ccdab9;font:11px var(--sans)}
+.card:before,.sold:before{width:76%;top:41px;height:26px;opacity:.75}
+.card canvas{width:68px;height:68px;top:0}.card h3{font-size:17px}
+#report{position:absolute;right:67px;top:131px;width:368px;padding:24px;border-radius:4px 22px 4px 4px;z-index:3}
+#report header{align-items:flex-end;padding-bottom:14px;border-bottom:1px solid #a9b98b4a}
+#report header small,.folio-detail small{color:#bac9ac;font-size:12px}
+#report h2{font:700 32px var(--serif);margin:5px 0 0;letter-spacing:3px}
+.resolved .book,.resolved #inspector,.resolved #bookToggle{display:none}
+#reportRows{max-height:340px;overflow:auto}
+.folio-tabs,.partner-list,.formula{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+.folio-tabs{margin:12px 0}
+.folio-tabs button,.partner-list button,.formula button{border:1px solid #97aa834f;border-radius:4px;background:#16291e66;font-size:14px;padding:7px 12px}
+.folio-tabs button[aria-pressed=true],.specimen[aria-pressed=true]{background:#ecdb9c;color:#273c2f;border-color:#e7d398}
+.tally{display:grid;grid-template-columns:43px 1fr 48px;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid #a8b89129}
+.tally canvas,.tally>i{width:40px;height:40px;background:#d0d8b517;border-radius:4px}
+.tally>i{font:30px Georgia,serif;text-align:center;color:#ffe5a2}
+.tally b{font:600 15px var(--serif)}.tally small{color:#b6c5ac;font-size:11px}
+.tally strong{text-align:right;font:700 18px monospace}.tally strong small{display:block;font-weight:400}
+.tally-bar{height:5px;margin-top:5px}.tally-bar i{height:100%;background:linear-gradient(90deg,#87b38f,#dfd495)}
+.catalog-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(80px,1fr));gap:6px}
+.specimen{display:grid;justify-items:center;align-content:center;min-height:76px;border:1px solid #b5c19754;border-radius:4px;background:#182c21;padding:4px}
+.specimen>canvas{width:42px;height:42px}.specimen span{font:600 14px var(--serif)}
+.folio-detail{margin:8px 0 16px;padding:14px;background:#172c21;border-left:2px solid #c7b379}
+.folio-detail header{justify-content:start}.folio-detail header canvas{width:52px;height:52px}
+.folio-detail h3{font-size:22px;margin:4px 0}.folio-detail>b{display:block;font:13px var(--sans);margin-top:7px;color:#eccf91}
+.folio-detail p{margin:8px 0;font-size:14px}.partner-list{font-size:13px}.partner-list button,.formula button{font-size:13px;padding:4px 6px}
+.formula{margin:8px 0}.formula small{display:block;font-size:10px}.formula i{font-style:normal;color:#ccd8ae}
+.compact #wardRow{margin:0 0 3px;padding:0 2px}
+.compact #ward{min-height:44px}.compact .lamp-mark{width:24px;height:24px}
+.compact .enemy-vitals{left:var(--enemy-x);top:auto;bottom:calc(var(--feet-bottom) - 31px);width:84px;transform:translateX(-50%)}
+.compact #enemyDeck,.compact #report{position:relative;inset:auto;width:min(100%,460px);align-self:center;margin:0;box-shadow:none}
+.compact #enemyDeck{padding:8px 12px;border-radius:0}
+.compact #enemyLanes{margin-top:4px}
+.compact #report{padding:16px;flex:1}
+.compact .fighting #arena,.compact .fighting:has(.book.stowed) #arena{flex:none;min-height:180px;height:clamp(180px,24svh,250px)}
+.compact .resolved #arena{height:clamp(165px,23svh,225px)}
+.compact .stall{margin:0;padding:3px 10px;border-left:0;border-right:0;border-radius:0}
+.compact .stall-head{padding:0;gap:6px}.compact .stall-head button{min-height:44px}
+.compact #odds{min-height:38px;font-size:11px;padding:4px}
+.compact .card,.compact .sold{height:99px}
+.compact .card .stock-rank{font-size:10px;top:2px;left:2px}
+.compact .card canvas{width:42px;height:42px;top:8px}
+.compact .card:before,.compact .sold:before{top:28px;height:18px}
+.compact .catalog-grid{grid-template-columns:repeat(4,minmax(0,1fr))}
+.compact .specimen span{font-size:13px}
+.compact #reportRows{max-height:38svh}
+@media (orientation:portrait){
+  .compact #arena{height:clamp(175px,24svh,232px);min-height:175px}
+}
+@media (orientation:landscape) and (min-width:590px){
+  .compact .fighting{grid-template-rows:auto 1fr auto}
+  .compact .fighting #enemyDeck{grid-area:1/1;width:100%}
+  .compact .fighting #arena{grid-area:2/1;min-height:177px}
+  .compact .resolved #arena{grid-row:1/3}
+  .compact #report{grid-area:1/2/3;width:100%;align-self:start}
+}
+#route{padding:4px 0;color:var(--cream)}
+#route>b{margin-right:2px;letter-spacing:1px;font:600 13px monospace;text-shadow:0 1px 3px #203022}
+.itinerary{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;padding:0;list-style:none}
+.itinerary li{position:relative;text-align:center;font-size:12px;color:#c4cbb6}
+.itinerary li:before{content:'';position:absolute;background:#82937766;height:1px;top:14px;width:100%;left:-50%}
+.itinerary li:first-child:before{display:none}
+.itinerary b{position:relative;display:grid;place-items:center;width:28px;height:28px;margin:0 auto 5px;border:1px solid #809075;background:#23352a;border-radius:50%}
+.itinerary .past b{background:#495f45}.itinerary .current b{background:#ddcb91;color:#243c2b}
+#app[data-region="1"] .scenery{filter:hue-rotate(18deg) saturate(.82)}
+#app[data-region="2"] .scenery{filter:hue-rotate(-18deg) saturate(.8) brightness(1.06)}
+.compact .card,.compact .sold{height:108px}
+.compact .card canvas{top:3px}
+#thread{position:absolute;z-index:2;height:2px;pointer-events:none;transform-origin:0 50%;background:repeating-linear-gradient(90deg,#fff0ae 0 5px,transparent 5px 10px);filter:drop-shadow(0 1px 1px #57462f)}
+#thread.to-socket{background:repeating-linear-gradient(90deg,#b8f0bc 0 4px,transparent 4px 9px)}
+.cell.socket-partner:not(.resonance){outline:2px dotted #4c744f;outline-offset:-4px}
+.cell.join-east{border-right-color:var(--tile);border-top-right-radius:0;border-bottom-right-radius:0}
+.cell.join-south{border-bottom-color:var(--tile);border-bottom-right-radius:0;border-bottom-left-radius:0}
+.cell.join-east:before,.cell.join-south:before{content:'';position:absolute;z-index:1;pointer-events:none;background:var(--tile)}
+.cell.join-east:before{right:-5px;top:23%;height:54%;width:6px}
+.cell.join-south:not(.join-east):before{bottom:-5px;left:23%;width:54%;height:6px}
+#trackRecipe{display:block;border-bottom:1px solid #bdba8c;margin:8px 0 0;color:#e5cf95}
+.compact #peek{position:absolute;left:max(10px,env(safe-area-inset-left));top:calc(8px + env(safe-area-inset-top));width:min(235px,calc(100% - 145px));min-height:45px;text-align:left;border-left:2px solid #c6b781;border-radius:2px 7px 7px 2px;background:#1c3026f0;color:#e9dfc5}
+.compact #peek strong,.compact #peek small{display:block}
+.compact #peek small{margin-top:3px;color:#cbd3b6;font-size:11px}
+.compact #arena:has(#peek:not([hidden])) .chapter{visibility:hidden}
+#arena .chapter{z-index:1;pointer-events:none}
+#arena #route{pointer-events:auto}
+.compact #route{min-height:32px}
+.compact #peek,.compact .tools{z-index:2}
+#sellDrop{display:none}
+.carrying-owned #sellDrop{position:absolute;inset:3px;z-index:2;display:grid;place-items:center;border:2px dashed #c8af73;border-radius:4px 17px 4px 4px;background:#26382bed;color:#f5dba1;font:700 18px var(--serif)}

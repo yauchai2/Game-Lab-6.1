@@ -72,7 +72,8 @@ const Art=(()=>{
     if(flash)c.filter='brightness(1.5) saturate(.75)';
     c.drawImage(img,-w/2,-height,w,height);c.restore();
   }
-  function draw(canvas,time,level,battle){
+  function draw(canvas,time,run,battle){
+    const level=run.level;
     if(canvas.width!==1800){canvas.width=1800;canvas.height=1013;}
     const c=canvas.getContext('2d');c.setTransform(1.25,0,0,1.25,0,0);
     c.clearRect(0,0,1440,811);
@@ -89,16 +90,22 @@ const Art=(()=>{
     }
     const lunge=battle?.skills.some(s=>s.last>=0&&battle.tick-s.last<3&&['slash','bash','fist'].includes(s.id));
     sprite(c,'hero',394+(lunge?14:flashed(-1)?-5:0),508,164,Math.sin(time*2.7)*1.7,flashed(-1),lunge?.045:0);
+    if(battle&&battle.tick-battle.lastWard<10){
+      const age=(battle.tick-battle.lastWard)/10;
+      c.save();c.globalAlpha=1-age;
+      c.strokeStyle='#e3fab0';c.lineWidth=3;c.beginPath();
+      c.ellipse(394,433,46+age*27,72+age*19,0,0,2*Math.PI);c.stroke();c.restore();
+    }
     if(battle?.block>0)line(c,[[445,411],[455,430],[452,457],[441,475]],'#def1cbce',4);
-    const units=battle?.enemies||Rift.encounters[level].units.map(([name,pos,hp])=>({name,pos,hp,max:hp}));
+    const units=battle?.enemies||Rift.encounter(run).units.map(([name,pos,hp])=>({name,pos,hp,max:hp}));
     for(const e of units.slice().sort((a,b)=>a.pos-b.pos)){
       if(e.hp<=0)continue;
       const [x,y]=actorPositions[e.pos+1],tiny=e.pos!==1;
       if(tiny){
         ellipse(c,x,y,18,5,'#253c326b');crystal(c,x,y-4,1.5);crystal(c,x+11,y,.8);
       }else sprite(c,['beetle','bat','guardian','guardian'][level],x,y,[114,112,162,178][level],Math.sin(time*2+1)*(level===1?5:1.3),flashed(e.pos));
-      if(battle){
-        const w=tiny?38:68;
+      if(battle&&tiny){
+        const w=38;
         c.fillStyle='#25372dcc';c.fillRect(x-w/2,y+10,w,4);
         c.fillStyle='#edc888';c.fillRect(x-w/2,y+10,w*e.hp/e.max,4);
         c.font='bold 12px monospace';c.textAlign='center';

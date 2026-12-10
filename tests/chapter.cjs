@@ -83,3 +83,40 @@ test('Locked materials, disconnected expansion and an invalid purchase preserve 
   s.items.push(item(2,'slash',1,0));s.items[0].locked=true;assert.equal(R.combinations(s).length,0);
   s.phase='expand';s.expansion=2;assert.equal(R.expand(s,4,4),false);assert.equal(s.expansion,2);
 });
+
+test('Held offers survive refresh and round rewards until bought',()=>{
+  const s=R.fresh(),held=s.shop[0];
+  held.pinned=true;assert.ok(R.roll(s));assert.equal(s.shop[0],held);
+  s.phase='battle';R.total(s,true,29);assert.equal(s.shop[0],held);
+  R.expand(s,0,2);R.expand(s,1,2);assert.ok(R.buy(s,0));
+  assert.equal(s.shop[0],null);
+});
+test('Shop fusion can consume its target on a full board and charges only once',()=>{
+  const s=R.fresh();s.items=[item(1,'fire',0,0),item(2,'slash',null,null),item(3,'shield',null,null)];
+  s.open=['0,0','1,0'];s.nextId=4;s.items[0].locked=true;
+  assert.equal(R.shopPairs(s,0).length,0);s.items[0].locked=false;
+  s.gold=1;const before=JSON.stringify(s);assert.equal(R.buyMerged(s,0,1),false);assert.equal(JSON.stringify(s),before);
+  s.gold=2;const out=R.buyMerged(s,0,1);
+  assert.equal(out.rank,1);assert.equal(s.gold,0);assert.equal(s.shop[0],null);assert.equal(s.items.length,3);
+  assert.equal(R.buyMerged(s,0,1),false);
+});
+test('Combat report attributes delayed effects and excludes overkill and guard overflow',()=>{
+  const b=new Battle(preset(0,[item(1,'lava',0,0),item(2,'shield',0,2)]));
+  b.enemies[0].hp=7;b.block=13;
+  assert.equal(b.lightWard(),true);assert.equal(b.lightWard(),false);
+  assert.equal(b.stats.get('苔燈靈').guard,2);assert.equal(b.energy,4);
+  while(!b.done)b.step();
+  assert.equal(b.stats.get(1).damage,7);assert.equal(b.stats.get(1).casts,1);
+});
+test('Legacy first-region victory continues across all twelve encounters',()=>{
+  const s=R.fresh();delete s.region;s.energy=0;
+  for(let area=0;area<3;area++){
+    for(let room=0;room<4;room++){
+      assert.equal(R.region(s),R.regions[area]);assert.equal(R.encounter(s),R.regions[area].foes[room]);
+      assert.equal(R.rollOdds(s).reduce((sum,n)=>sum+n,0),100);
+      s.phase='battle';R.total(s,true,20);
+    }
+    assert.equal(s.phase,'won');assert.equal(R.delve(s),area<2);
+    if(area<2){assert.equal(s.energy,5);assert.equal(s.phase,'expand');}
+  }
+});
