@@ -124,7 +124,7 @@ class ReserveTray {
   }
 
   advance(delta) {
-    if (!Array.from(this.entries).some(([uid, entry]) => uid !== this.held && !entry.body.isSleeping)) return;
+    if (!Array.from(this.entries).some(([uid, entry]) => uid !== this.held && !entry.body.isSleeping)) return false;
     const step = 1000/60;
     if (this.reducedMotion.matches) {
       // Advance offscreen to the resting pose before painting.
@@ -137,6 +137,7 @@ class ReserveTray {
       }
     }
     this.paint();
+    return true;
   }
 
   paint() {

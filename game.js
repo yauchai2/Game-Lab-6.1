@@ -23,6 +23,7 @@ let suspended=null;
 let bookOpen=true, gesture=null, suppressClick=false, statusTimer, inspectOpen=false;
 const compactLayout=matchMedia('(max-width: 700px), (max-width: 1100px) and (any-pointer: coarse), (max-width: 1100px) and (orientation: portrait)');
 const inShop=()=>run.phase==='shop';
+const threads=new FusionLines($('thread'));
 const tray=new ReserveTray($('reserve'),item=>{
   const b=button('',event=>tapItem(event,item));
   b.className='reserve-piece';b.dataset.pick='item:'+item.uid;
@@ -36,13 +37,15 @@ const tray=new ReserveTray($('reserve'),item=>{
   return b;
 });
 function setBook(open){
+  const reopening=open&&!bookOpen;
   bookOpen=open;
   $('workbench').classList.toggle('stowed',!open);
   $('workbench').inert=!open;
   $('bookToggle').setAttribute('aria-expanded',String(open));
   $('bookToggle').hidden=open||!!battle?.done;
   $('bookToggle').setAttribute('aria-label',open?'收起符印冊':'打開符印冊');
-  if(!open){$('schedule').open=false;sel=null;inspectOpen=false;$('thread').hidden=true;renderInspector();}
+  if(!open){$('schedule').open=false;sel=null;inspectOpen=false;threads.clear();renderInspector();}
+  if(reopening&&!dragging)refreshThreads();
 }
 function persist(snapshot){try{localStorage.setItem(saveKey,JSON.stringify(snapshot));}catch{}}
 function save(){
@@ -89,13 +92,13 @@ function mini(id,rot=0){
 function button(label,fn,disabled=false){const b=document.createElement('button');b.textContent=label;b.disabled=disabled;b.onclick=fn;return b;}
 function showDialog(title,html,type='info'){
   modal=type;$('home').inert=onHome;$('overlay').dataset.page=type;$('dialogTitle').textContent=title;$('dialogBody').innerHTML=html;$('overlay').hidden=false;
-  $('thread').hidden=true;$('schedule').open=false;
+  threads.clear();$('schedule').open=false;
   $('overlay').querySelector('.dialog').scrollTop=0;$('close').focus({preventScroll:true});
 }
-function dismiss(){modal='';$('home').inert=false;$('overlay').hidden=true;accum=0;showThread();if(onHome)$('campNav').querySelector('[aria-current=page]')?.focus({preventScroll:true});}
+function dismiss(){modal='';$('home').inert=false;$('overlay').hidden=true;accum=0;refreshThreads();if(onHome)$('campNav').querySelector('[aria-current=page]')?.focus({preventScroll:true});}
 function openHelp(){
   const controls='按住拼塊可順時針旋轉 90°，再點空格或直接拖曳放置。'+(compactLayout.matches?'':'也可按 R 旋轉。');
-  const fusion='讓兩件相容材料共邊，再按「查看合成」。也可把材料拖疊或依次點選兩件材料來預覽。';
+  const fusion='金線連起可以合成的符印。依次點選兩件材料或拖疊即可預覽，也可讓兩件材料共邊後按「查看合成」。';
   showDialog('操作說明','<ol class="how"><li>將攤上的符印拖入冊中購買。點價格可自動收納，也可先點符印再點空格。</li><li>'+controls+'右側最多暫存十枚符印。把符印放開，它會落下堆疊；再拖回技能盤即可參戰。</li><li>將寶石邊緣的短線對準相容技能的接口。兩端相接時接口會亮起，點符印冊頂部的「時序」可查看已接通的寶石。</li><li>'+fusion+'兩件同名同階技能可升階。高級火矢配高級地裂可合成熔岩裂口，完整配方收錄在「合成表」。</li><li>按「試演」可用目前的技能盤試打同一場敵人，結束後回到戰前整備。開戰後技能依各自的 CD 自動施放。暫停後按「前進 1 秒」，可逐步核對倒數和戰鬥紀錄。在營地的「成長」頁可花星砂永久解鎖背包格。每四戰擊敗一名首領，可攜帶技能盤與金幣前往下一區，直至第十二戰。</li></ol><p>整備進度會儲存在此瀏覽器。戰鬥中重新開啟會回到戰前整備。</p>');
 }
 function catalog(filter='全部',id=null){
@@ -235,7 +238,7 @@ function recipeBook(skill='',pair=null,formula=null){
   const pairs=Rift.combinations(run);
   const entries=Rift.formulas.map(f=>{
     const matches=pairs.filter(c=>c.id===f.id&&c.rank===f.rank);
-    const available=matches.filter(c=>Rift.locate(run,{id:f.id,rot:0},[c.a.uid,c.b.uid]));
+    const available=matches.filter(c=>Rift.fusionPosition(run,c));
     return {f,matches,available};
   });
   let tab='全部';
@@ -317,7 +320,7 @@ function rotate(){
   sel.rot=(sel.rot+1)%4;
   if(dragging){
     grab=[previous.h-1-grab[1],grab[0]];
-    drawCarry();trackPointer(gesture.lastX,gesture.lastY);return;
+    drawCarry();refreshThreads();trackPointer(gesture.lastX,gesture.lastY);return;
   }
   if(sel.kind==='item'&&(i.x==null||Rift.fits(run,i,i.x,i.y,sel.rot))){
     i.rot=sel.rot;save();info('已順時針旋轉。');
@@ -369,19 +372,40 @@ function drawCarry(){
     tiles.append(tile);
   }
 }
-function showThread(point){
-  const line=$('thread');
-  const source=sel?.kind==='shop'&&$('stock').querySelector('[data-offer="'+sel.n+'"] .tile-shape');
-  const target=$('app').querySelector('.ingredient,.socket-partner');
-  line.hidden=true;
-  if(!source||!target||!bookOpen||!inShop()||modal)return;
-  const app=$('app'),bounds=app.getBoundingClientRect(),scale=bounds.width/app.offsetWidth;
-  const a=source.getBoundingClientRect(),b=target.getBoundingClientRect();
-  const x=point?.x??a.left+a.width/2,y=point?.y??a.top+a.height/2;
-  const dx=(b.left+b.width/2-x)/scale,dy=(b.top+b.height/2-y)/scale;
-  line.style.left=(x-bounds.left)/scale+'px';line.style.top=(y-bounds.top)/scale+'px';
-  line.style.width=Math.hypot(dx,dy)+'px';line.style.transform='rotate('+Math.atan2(dy,dx)+'rad)';
-  line.classList.toggle('to-socket',target.classList.contains('socket-partner'));line.hidden=false;
+function affordablePairs(slot){
+  const offer=run.shop[slot];
+  if(!offer||run.gold<offer.price)return [];
+  return Rift.shopPairs(run,slot).filter(pair=>Rift.fusionPosition(run,pair));
+}
+function refreshThreads(){
+  if(onHome||!bookOpen||!inShop()||modal){threads.clear();return;}
+  const selected=selection()?sel:null;
+  const source=selected?selected.kind+':'+selected.n:null;
+  const itemKey=item=>'item:'+item.uid;
+  const links=[];
+  if(selected?.kind==='shop'){
+    for(const pair of affordablePairs(selected.n)){
+      links.push({from:source,to:itemKey(pair.a),kind:'focused'});
+    }
+    const socketTargets=new Set(Array.from($('board').querySelectorAll('.socket-partner'),tile=>tile.dataset.pick));
+    for(const to of socketTargets)links.push({from:source,to,kind:'socket-link'});
+  }else{
+    for(const pair of Rift.combinations(run)){
+      const a=itemKey(pair.a),b=itemKey(pair.b);
+      if(selected&&source!==a&&source!==b)continue;
+      if(Rift.fusionPosition(run,pair)){
+        links.push({from:source||a,to:source===b?a:b,kind:selected?'focused':'idle'});
+      }
+    }
+    if(selected){
+      for(const [slot] of run.shop.entries()){
+        if(affordablePairs(slot).some(pair=>pair.a.uid===selected.n)){
+          links.push({from:source,to:'shop:'+slot,kind:'focused'});
+        }
+      }
+    }
+  }
+  threads.set(links,dragging?source:null);
 }
 function fuseSelection(uid,anchor){
   const picked=selection();
@@ -438,7 +462,7 @@ function trackPointer(clientX,clientY){
   const y=compact?clientY:(clientY-bounds.top)/scale;
   $('carry').style.transform='translate('+x+'px,'+y+'px)';
   if(compact)$('carry').style.setProperty('--hint-offset',(Math.min(Math.max(clientX,108),innerWidth-108)-clientX)+'px');
-  showThread({x:clientX,y:clientY});
+  threads.paint();
   const target=document.elementFromPoint(clientX,clientY);
   const cell=target?.closest('[data-cell]');
   let hint=compact?'拖到書內的格位':'R 旋轉 · Esc 放回';
@@ -514,7 +538,7 @@ document.addEventListener('pointermove',ev=>{
     $('carry').hidden=false;$('app').classList.add('carrying');
     $('app').classList.toggle('carrying-owned',kind==='item');
     if(kind==='item')$('sellDrop').textContent=i.locked?'符印已鎖定':'交還符印攤　＋'+i.resale+' 金';
-    drawCarry();
+    drawCarry();refreshThreads();
   }
   ev.preventDefault();trackPointer(ev.clientX,ev.clientY);
 });
@@ -565,11 +589,6 @@ function renderBoard(){
   const selected=compactLayout.matches&&inShop()?selection():null;
   const pairs=inShop()?Rift.combinations(run):[];
   const near=adjacentFusion(pairs);
-  const matchUids=new Set(sel?.kind==='shop'?Rift.shopPairs(run,sel.n).map(c=>c.a.uid):[]);
-  if(sel?.kind==='item')for(const {a,b} of pairs){
-    if(a.uid===sel.n)matchUids.add(b.uid);
-    if(b.uid===sel.n)matchUids.add(a.uid);
-  }
   if(!dragging)renderFusionPrompt(near);
   for(let y=0;y<5;y++)for(let x=0;x<5;x++){
     const k=Rift.key(x,y),open=run.open.includes(k),i=run.items.find(j=>Rift.occupies(j,x,y));
@@ -596,7 +615,6 @@ function renderBoard(){
         cell.insertAdjacentHTML('beforeend','<span class="cd-line"><i style="width:'+pct+'%"></i></span>');
       }
       if(leading&&live)cell.insertAdjacentHTML('beforeend','<span class="cd">'+(live.next===Infinity?'✓':(Math.max(0,live.next-battle.tick)/10).toFixed(1))+'</span>');
-      if(matchUids.has(i.uid))cell.classList.add('ingredient');
       if(near&&(near.a.uid===i.uid||near.b.uid===i.uid))cell.classList.add('adjacent-fusion');
       const offer=sel?.kind==='shop'?run.shop[sel.n]:null;
       if(offer&&defs[offer.id].gem!==d.gem&&d.tag&&d.tag===defs[offer.id].tag)cell.classList.add('socket-partner');
@@ -623,9 +641,7 @@ function renderReserve(){
   tray.sync(stored);
   $('reserveCount').textContent=stored.length+'/'+Rift.reserveLimit;
   $('reserve').toggleAttribute('data-empty',stored.length===0);
-  const matches=sel?.kind==='shop'?Rift.shopPairs(run,sel.n):[];
   for(const [uid,{button}] of tray.entries){
-    button.classList.toggle('ingredient',matches.some(c=>c.a.uid===uid));
     button.setAttribute('aria-pressed',String(sel?.kind==='item'&&sel.n===uid));
   }
 }
@@ -716,8 +732,13 @@ function renderMarket(){
     if(!o){const sold=document.createElement('div');sold.className='sold';sold.textContent='已售出';root.append(sold);return;}
     const d=defs[o.id],card=document.createElement('div');card.className='card'+(sel?.kind==='shop'&&sel.n===n?' selected':'');card.dataset.offer=n;card.tabIndex=0;
     card.dataset.pick='shop:'+n;card.setAttribute('role','group');card.setAttribute('aria-label',d.name+'，'+o.price+' 金');
-    card.onclick=()=>select('shop',n);card.onkeydown=e=>{if(e.key==='Enter')select('shop',n);};
-    const paired=Rift.shopPairs(run,n).length>0;
+    card.onclick=()=>{
+      const pair=sel?.kind==='item'&&affordablePairs(n).find(c=>c.a.uid===sel.n);
+      if(pair)offerFusion(pair);
+      else select('shop',n);
+    };
+    card.onkeydown=e=>{if(e.key==='Enter'&&e.target===card)card.click();};
+    const paired=affordablePairs(n).length>0;
     const tracked=Rift.formulas.some(f=>f.id===run.tracked&&f.legend&&f.inputs.some(id=>Rift.accepts(f,id,o)));
     if(paired||tracked||o.pinned)card.dataset.flag='';
     if(tracked){
@@ -831,7 +852,7 @@ function render(){
     $('regionName').textContent=run.challenge.name;$('routeCount').textContent='第 '+run.challenge.floor+' 層';
     if(battle.done)$('action').textContent=battle.won?'領取地下城獎勵':'返回地下城';
   }
-  renderBoard();renderReserve();renderInspector();renderMarket();enemyBoard();report();showThread();
+  renderBoard();renderReserve();renderInspector();renderMarket();enemyBoard();report();refreshThreads();
 }
 function outcome(){
   if(run.phase==='won'||run.phase==='lost'){
@@ -860,7 +881,7 @@ function goHome(){
   effects.clear();
   if(gesture)finishGesture(true);
   dismiss();sel=null;inspectOpen=false;accum=0;$('status').classList.remove('show');$('schedule').open=false;
-  onHome=true;$('home').hidden=false;$('app').classList.add('on-home');document.title='裂印 · 冒險營地';
+  onHome=true;threads.clear();$('home').hidden=false;$('app').classList.add('on-home');document.title='裂印 · 冒險營地';
   camp.open('adventure');$('homePlay').focus({preventScroll:true});
 }
 function enterGame(){
@@ -989,7 +1010,7 @@ $('touchRotate').onclick=rotate;
 $('touchInspect').onclick=()=>{inspectOpen=true;renderInspector();};
 $('touchClear').onclick=()=>{sel=null;inspectOpen=false;render();};
 $('schedule').addEventListener('toggle',()=>{
-  if($('schedule').open){inspectOpen=false;sel=null;renderInspector();showThread();}
+  if($('schedule').open){inspectOpen=false;sel=null;renderInspector();refreshThreads();}
 });
 document.addEventListener('pointerdown',ev=>{
   if($('schedule').open&&!ev.target.closest('#schedule'))$('schedule').open=false;
@@ -1017,9 +1038,10 @@ function resize(){
   $('stage').classList.toggle('compact',compact);
   const scale=Math.min(innerWidth/1440,innerHeight/810);
   $('app').style.transform=compact?'none':'translate(-50%,-50%) scale('+scale+')';
-  setBook(bookOpen);renderInspector();showThread();
+  setBook(bookOpen);renderInspector();refreshThreads();
 }
 addEventListener('resize',resize);compactLayout.addEventListener('change',resize);
+new ResizeObserver(refreshThreads).observe($('reserve'));
 $('schedule').open=false;
 resize();setBook(true);
 goHome();
@@ -1034,7 +1056,7 @@ $('stepBattle').onclick=()=>{if(battle&&!battle.done&&paused&&!modal)advanceBatt
 let prev=performance.now();
 function frame(now){
   const delta=Math.min(200,now-prev);prev=now;
-  if(!onHome&&bookOpen&&!modal&&!document.hidden)tray.advance(delta);
+  if(!onHome&&bookOpen&&!modal&&!document.hidden&&tray.advance(delta))threads.paint(true);
   if(!onHome&&battle&&!battle.done&&!paused&&!modal){
     accum+=delta*speed;
     const ticks=Math.floor(accum/100);

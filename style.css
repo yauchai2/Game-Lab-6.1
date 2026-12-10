@@ -165,7 +165,15 @@ tbody th small{color:#acbea6;font:10px var(--mono);margin-right:4px}
 .formula{margin:8px 0}.formula small{font-size:10px}.event-list div{padding:5px;border-bottom:1px solid #2d4e58}.event-list time{color:var(--muted);font:12px var(--mono);margin-right:8px}
 .itinerary{list-style:none;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));padding:0;gap:4px;text-align:center}.itinerary b{display:block}.itinerary li{padding:5px;border:1px solid #34575e;font-size:12px}.itinerary .current{border-color:var(--highlight);color:var(--highlight)}
 .menu-options{display:grid;gap:7px;margin-top:10px}.result-num{font:700 25px var(--mono);color:var(--highlight)}
-#thread{position:absolute;z-index:3;height:0;border-top:2px dashed #a7bca4;transform-origin:left;pointer-events:none}
+#thread{position:absolute;inset:0;z-index:3;pointer-events:none}
+.fusion-thread{position:absolute;height:2px;border-radius:2px;background:#f3d593;transform-origin:left center;box-shadow:0 0 0 1px #203a3dbb;opacity:.62}
+.fusion-thread.focused{height:3px;background:#ffdf8e;box-shadow:0 0 0 1px #665032,0 0 8px #ffce6999;opacity:1}
+.fusion-thread:before,.fusion-thread:after{content:'';position:absolute;top:50%;width:5px;height:5px;border-radius:1px;background:inherit;transform:translate(-50%,-50%) rotate(45deg)}
+.fusion-thread:after{left:100%}
+.fusion-thread.socket-link{height:0;border-top:2px dashed #bbddd3;background:none;box-shadow:none;opacity:.9}
+.fusion-thread.socket-link:before,.fusion-thread.socket-link:after{display:none}
+.card.ingredient .tile-shape{filter:drop-shadow(0 0 4px #b07c34)}
+#reserve .ingredient .tile-shape>span{outline:1px solid #ffdf8e;outline-offset:-1px}
 #carry{position:fixed;left:0;top:0;z-index:8;pointer-events:none;opacity:.9}
 #carriedTiles>i{position:absolute;display:grid;place-items:center;border:1px solid white;background:#3a5d63;border-radius:3px;font-style:normal}
 #carry[data-hint]:after{content:attr(data-hint);position:absolute;left:var(--hint-offset,22px);bottom:24px;width:max-content;max-width:225px;color:#f6f0d4;background:#1f3a46;border:1px solid #567876;padding:4px 7px;font-size:12px}

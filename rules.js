@@ -151,12 +151,15 @@ const Rift = (() => {
     }
     return list;
   }
+  function fusionPosition(s,{a,b,id}){
+    return locate(s,{id,rot:0},[a.uid,b.uid]);
+  }
   function merge(s,au,bu) {
     if(s.phase!=='shop')return false;
     const c=combinations(s).find(v=>v.a.uid===au&&v.b.uid===bu);
     if(!c)return false;
     const out={id:c.id,rank:c.rank,uid:s.nextId,rot:0,locked:false,resale:c.a.resale+c.b.resale};
-    const pos=locate(s,out,[au,bu]);if(!pos)return false;
+    const pos=fusionPosition(s,c);if(!pos)return false;
     s.items=s.items.filter(i=>i.uid!==au&&i.uid!==bu);s.nextId++;
     Object.assign(out,pos);s.items.push(out);return out;
   }
@@ -218,5 +221,5 @@ const Rift = (() => {
     s.phase='shop';
     return true;
   }
-  return {defs,dirs,ranks,pets,strength,prices,rollOdds,recipes,formulas,accepts,encounters,regions,region,encounter,delve,key,fresh,geometry,occupies,fits,locate,buy,roll,combinations,merge,shopPairs,buyMerged,links,adjacent,reserveLimit,reserveCount,starterCells,total};
+  return {defs,dirs,ranks,pets,strength,prices,rollOdds,recipes,formulas,accepts,encounters,regions,region,encounter,delve,key,fresh,geometry,occupies,fits,locate,buy,roll,combinations,fusionPosition,merge,shopPairs,buyMerged,links,adjacent,reserveLimit,reserveCount,starterCells,total};
 })();
