@@ -43,7 +43,7 @@ class CombatEffects {
     animation.onfinish=()=>{if(this.reactions.get(node)===animation)this.reactions.delete(node);};
   }
   play(event,speed=1){
-    const {kind,target,origin,damage,absorbed,evaded,guard}=event;
+    const {kind,target,origin,damage,absorbed,evaded,guard,healed,broken}=event;
     const layer=this.layer,bounds=layer.getBoundingClientRect();
     if(!bounds.width||!layer.clientWidth)return;
     const to=this.anchor(target,bounds);
@@ -79,9 +79,10 @@ class CombatEffects {
     }
     const words=[];
     if(guard)words.push('盾 +'+guard);
-    if(absorbed)words.push('格擋 '+absorbed);
+    if(absorbed)words.push((broken?'破盾 ':'吸收 ')+absorbed);
     if(evaded)words.push('閃避 '+evaded);
-    if(damage)words.push('−'+damage);
+    if(damage)words.push((hero?'生命 ':'')+'−'+damage);
+    if(healed)words.push('生命 +'+healed);
     if(kind==='interrupt')words.push('打斷');
     if(kind==='set-trap')words.push('埋伏');
     if(!words.length)return;
@@ -94,5 +95,6 @@ class CombatEffects {
     const frames=motion?[{opacity:1,transform:'translateY(5px)'},{opacity:1,offset:.70},{opacity:0,transform:'translateY(-13px)'}]:[{opacity:1},{opacity:1}];
     const n=this.mark('readout',label,frames,Math.max(420,700/pace),delay,words.join(' · '));
     n.dataset.side=side;n.dataset.row=row;
+    if(hero)n.dataset.tone=damage?'hurt':healed?'heal':guard||absorbed?'shield':'evade';
   }
 }

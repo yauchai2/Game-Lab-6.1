@@ -72,7 +72,7 @@ class Camp {
     const tabs='<div class="satchel-tabs">'+[['items','符印'],['pets','靈寵']].map(([id,name])=>'<button data-pocket="'+id+'" aria-pressed="'+(this.inventory===id)+'">'+name+'</button>').join('')+'</div>';
     const pets=Object.entries(Rift.pets).map(([id,p])=>{
       const unlocked=id==='moss'||j.clears.den>=1,current=j.pet===id;
-      return '<button class="pet-card" data-pet="'+id+'" '+(!unlocked||current?'disabled':'')+'>'+FieldArt.canvas('pet','data-pet="'+id+'"')+'<span><b>'+p.name+'</b><small>護身 +'+p.guard+' 格擋</small><em>'+(current?'已同行':unlocked?'選擇同行':'靈寵地下城 1 層解鎖')+'</em></span></button>';
+      return '<button class="pet-card" data-pet="'+id+'" '+(!unlocked||current?'disabled':'')+'>'+FieldArt.canvas('pet','data-pet="'+id+'"')+'<span><b>'+p.name+'</b><small>護身 +'+p.guard+' 護盾</small><em>'+(current?'已同行':unlocked?'選擇同行':'靈寵地下城 1 層解鎖')+'</em></span></button>';
     }).join('');
     return this.heading('bag','道具',controls)+'<div class="kit-layout"><div class="kit-stage"><div class="kit-slots">'+col(0)+'<div class="hero-stand">'+FieldArt.canvas('hero')+'<b>符印使</b></div>'+col(3)+'</div>'+this.stats(j)+(pages>1?'<button data-slots="1">上盤符印 '+(this.slotPage+1)+' / '+pages+' ›</button>':'')+'</div><section class="pack"><header>'+tabs+'<button data-forge="1">合成表</button></header>'+(this.inventory==='items'?'<div class="pocket-grid">'+run.items.map(i=>this.rune(i)).join('')+'</div>':'<div class="pet-list">'+pets+'</div>')+'</section></div>';
   }
@@ -83,7 +83,8 @@ class Camp {
     }).join('');
     const cards=Object.entries(Journal.training).map(([key,d])=>{
       const lv=j.levels[key],cost=Journal.price(lv),full=lv>=5;
-      return '<button class="upgrade" data-train="'+key+'" '+(full||cost>j.stars?'disabled':'')+'><small>Lv. '+lv+' / 5</small>'+FieldArt.canvas(d.icon)+'<b>'+d.name+' +'+d.step+'</b><span>'+(full?'已滿級':cost+' 星砂')+'</span></button>';
+      const current=(key==='life'?30:0)+lv*d.step;
+      return '<button class="upgrade" data-train="'+key+'" '+(full||cost>j.stars?'disabled':'')+'><small>Lv. '+lv+' / 5</small>'+FieldArt.canvas(d.icon)+'<b>'+d.name+'</b><em>'+current+(full?'':' → '+(current+d.step))+'</em><span>'+(full?'已滿級':cost+' 星砂')+'</span></button>';
     }).join('');
     const next=Journal.nextBoard(j),open=new Set([...Rift.starterCells,...j.board]);
     const board=Array.from({length:25},(_,n)=>{
@@ -91,7 +92,7 @@ class Camp {
       return '<i class="'+(open.has(cell)?'known':next?.cells.includes(cell)?'next':'')+'"></i>';
     }).join('');
     const talent='<section class="board-talent"><div class="talent-grid" aria-hidden="true">'+board+'</div><div><h2>背包擴格</h2><p>'+open.size+' / 25 格 · 永久解鎖</p></div><button data-board-talent="1" '+(!next||j.stars<next.cost?'disabled':'')+'>'+(next?'解鎖 '+next.cells.length+' 格<small>'+next.cost+' 星砂</small>':'已全數解鎖')+'</button></section>';
-    return this.heading('growth','成長')+talent+'<div class="training-layout"><section class="milestones"><header><h2>封印里程</h2><span>最佳 '+j.best+' / 12</span></header><ol>'+steps+'</ol></section><section class="training-cards"><h2>能力訓練</h2><p>提升生命上限、主動攻擊傷害或開戰格擋。下場戰鬥生效。</p>'+this.stats(j)+'<div class="upgrade-row">'+cards+'</div></section></div>';
+    return this.heading('growth','成長')+talent+'<div class="training-layout"><section class="milestones"><header><h2>封印里程</h2><span>最佳 '+j.best+' / 12</span></header><ol>'+steps+'</ol></section><section class="training-cards"><h2>能力訓練</h2><p>提升生命上限、主動攻擊傷害或開戰護盾。下場戰鬥生效。</p>'+this.stats(j)+'<div class="upgrade-row">'+cards+'</div></section></div>';
   }
   dungeons(j){
     const list=Journal.sites.map(s=>{

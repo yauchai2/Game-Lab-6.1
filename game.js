@@ -90,12 +90,18 @@ function mini(id,rot=0){
   return '<span aria-hidden="true" class="tile-shape '+(defs[id].gem?'gem-shape':'')+'" style="--cols:'+w+';--rune:'+defs[id].color+'">'+squares.join('')+'</span>';
 }
 function button(label,fn,disabled=false){const b=document.createElement('button');b.textContent=label;b.disabled=disabled;b.onclick=fn;return b;}
+let dialogOrigin=null;
 function showDialog(title,html,type='info'){
+  if(!modal)dialogOrigin=document.activeElement;
   modal=type;$('home').inert=onHome;$('overlay').dataset.page=type;$('dialogTitle').textContent=title;$('dialogBody').innerHTML=html;$('overlay').hidden=false;
   threads.clear();$('schedule').open=false;
   $('overlay').querySelector('.dialog').scrollTop=0;$('close').focus({preventScroll:true});
 }
-function dismiss(){modal='';$('home').inert=false;$('overlay').hidden=true;accum=0;refreshThreads();if(onHome)$('campNav').querySelector('[aria-current=page]')?.focus({preventScroll:true});}
+function dismiss(){
+  const origin=dialogOrigin;dialogOrigin=null;modal='';$('home').inert=false;$('overlay').hidden=true;accum=0;refreshThreads();
+  if(origin?.isConnected&&origin!==document.body&&origin.getClientRects().length)origin.focus({preventScroll:true});
+  else if(onHome)$('campNav').querySelector('[aria-current=page]')?.focus({preventScroll:true});
+}
 function openHelp(){
   const controls='按住拼塊可順時針旋轉 90°，再點空格或直接拖曳放置。'+(compactLayout.matches?'':'也可按 R 旋轉。');
   const fusion='金線連起可以合成的符印。依次點選兩件材料或拖疊即可預覽，也可讓兩件材料共邊後按「查看合成」。';
@@ -136,13 +142,15 @@ function enemyBoard(){
   root.hidden=!battle;
   if(root.hidden)return;
   const grid=$('enemyLanes');
-  grid.innerHTML=Array.from({length:15},(_,n)=>'<i class="intent-cell" aria-hidden="true" style="grid-area:'+(1+Math.floor(n/5))+' / '+(1+n%5)+'"></i>').join('');
+  const rows=battle.enemies.some(e=>e.wind)?2:1;
+  grid.dataset.rows=rows;
+  grid.innerHTML=Array.from({length:3*rows},(_,n)=>'<i class="intent-cell" aria-hidden="true" style="grid-area:'+(1+Math.floor(n/3))+' / '+(1+n%3)+'"></i>').join('');
   for(const enemy of battle.enemies){
     const attacks=enemy.wind?['basic','heavy']:['basic'];
     for(const kind of attacks){
       const tile=button('',openIntel);
       tile.className='intent';tile.dataset.intent=enemy.pos;tile.dataset.kind=kind;
-      tile.style.gridArea=(kind==='heavy'?1:2)+' / '+(enemy.pos+2);
+      tile.style.gridArea=(kind==='heavy'?1:rows)+' / '+(enemy.pos+1);
       tile.innerHTML='<b>'+(kind==='heavy'?'重擊':'攻擊')+'</b><span></span><i><em></em></i>';
       grid.append(tile);
     }
@@ -158,11 +166,14 @@ function updateIntents(){
     const heavy=node.dataset.kind==='heavy',charging=heavy&&e.charge!==null;
     const ticks=charging?e.charge-battle.tick:heavy?e.cool/(10-e.ice):e.remaining/(10-e.ice);
     const duration=charging?e.wind:heavy?e.period:e.cd;
-    node.title=e.name+' · '+(heavy?'重擊':'普攻')+' · 生命 '+e.hp+' / '+e.max;
-    node.setAttribute('aria-label',node.title);
+    const move=charging&&e.redirect?'倒戈':charging?'蓄力':heavy?'重擊':'普攻';
+    const hit=heavy?e.heavy:e.hit;
+    node.title=e.name+' · '+move+' '+hit+' 傷害 · 生命 '+e.hp+' / '+e.max;
     node.classList.toggle('charging',charging&&e.hp>0);node.classList.toggle('defeated',e.hp===0);
-    node.querySelector('b').textContent=charging?'蓄力':heavy?'重擊':'攻擊';
-    node.querySelector('span').textContent=e.hp<=0?'擊破':(Math.max(0,ticks)/10).toFixed(1)+'s';
+    node.querySelector('b').textContent=move+' '+hit;
+    const time=e.hp<=0?'擊破':(Math.max(0,ticks)/10).toFixed(1)+'s';
+    node.querySelector('span').textContent=time;
+    node.setAttribute('aria-label',node.title+' · '+time);
     node.querySelector('em').style.width=(e.hp<=0?0:100*Math.max(0,Math.min(1,1-ticks/duration)))+'%';
   }
 }
@@ -191,8 +202,11 @@ function report(){
   $('reportRoute').hidden=!!suspended;
   $('reportTitle').textContent=battle.won?'封印奪回':'挑戰失利';
   $('reportTime').textContent=(battle.tick/10).toFixed(1)+' 秒';
+  $('absorbedTotal').textContent=battle.defense.absorbed;
+  $('lostTotal').textContent=battle.defense.lost;
+  $('healTotal').textContent=battle.defense.healed;
   $('reportTabs').replaceChildren();
-  for(const [key,label] of [['damage','傷害'],['guard','獲得格擋'],['casts','發動次數']]){
+  for(const [key,label] of [['damage','傷害'],['guard','獲得護盾'],['casts','發動次數']]){
     const tab=button(label,()=>{reportMetric=key;report();});
     tab.setAttribute('aria-pressed',String(reportMetric===key));$('reportTabs').append(tab);
   }
@@ -206,9 +220,9 @@ function report(){
 function wardAction(){
   const pet=Rift.pets[run.pet||'moss'];
   if(battle&&!battle.done&&!paused&&!modal){
-    if(battle.lightWard()){syncClocks();flushEffects();info(pet.name+'發動護身。');}
-    else info(battle.energy?'格擋已滿。':'本章靈火已用盡。');
-  }else showDialog(pet.name+' · 護身','<p>消耗 1 點靈火，立即獲得 '+pet.guard+' 格擋。格擋上限為 15。</p>');
+    if(battle.lightWard()){syncClocks();flushEffects();}
+    else info(battle.energy?'護盾已滿。':'本區靈火已用盡。');
+  }else showDialog(pet.name+' · 護身','<p>戰鬥中每次消耗 1 點靈火，立即獲得 '+pet.guard+' 護盾。每區共用 5 點靈火，進入下一區時補滿。</p>');
 }
 function offerFusion(c){
   const o=run.shop[c.slot],d=defs[c.id];
@@ -586,7 +600,7 @@ function renderBoard(){
   const connections=Rift.links(run), linked=new Set();
   for(const [uid,gs] of connections)if(gs.length){linked.add(uid);gs.forEach(g=>linked.add(g.uid));}
   const root=$('board');root.replaceChildren();
-  const selected=compactLayout.matches&&inShop()?selection():null;
+  const selected=inShop()?selection():null;
   const pairs=inShop()?Rift.combinations(run):[];
   const near=adjacentFusion(pairs);
   if(!dragging)renderFusionPrompt(near);
@@ -624,7 +638,19 @@ function renderBoard(){
       if(leading&&i.rank>0)cell.insertAdjacentHTML('beforeend','<i class="rank-mark" title="'+ranks[i.rank]+'">'+('•'.repeat(i.rank))+'</i>');
       cell.dataset.pick='item:'+i.uid;cell.dataset.dx=offset[0];cell.dataset.dy=offset[1];
     }
-    if(validPlacement)cell.classList.add('placement');
+    if(validPlacement){
+      if(compactLayout.matches)cell.classList.add('placement');
+      if(defs[selected.id].ports.length){
+        const probe={...selected,uid:selected.uid??-1,rot:sel.rot,x,y};
+        const items=run.items.filter(j=>j.uid!==probe.uid).concat(probe);
+        const connected=[...Rift.links({...run,items})].some(([host,gems])=>
+          host===probe.uid?gems.length>0:gems.some(g=>g.uid===probe.uid));
+        if(connected){
+          cell.classList.add('socket-fit');
+          cell.title='放在此格可接通寶石';cell.setAttribute('aria-label',cell.getAttribute('aria-label')+'，可接通寶石');
+        }
+      }
+    }
     cell.onclick=event=>{
       if(i)tapItem(event,i);
       else if(inShop()&&selection())place(x,y);
@@ -682,16 +708,21 @@ function renderInspector(){
   const value=d.gem?0:Rift.strength(i.id,i.rank,run.power);
   const first=d.first-(gems.some(g=>g.id==='early')?6:0);
   let describe=d.desc;
-  if(!d.gem){describe+='　'+(['focus','shield','mirror'].includes(i.id)?'格擋 ':i.id==='dodge'?'減傷 ':'傷害 ')+value+'。';}
+  if(!d.gem){describe+='　'+(['focus','shield','mirror'].includes(i.id)?'護盾 ':i.id==='dodge'?'減傷 ':'傷害 ')+value+'。';}
   if(gems.length){
     const keys=gems.map(g=>g.id), val=value;
     if(keys.includes('fork'))describe='對主目標及一名鄰敵各打 '+Math.round(val*.6)+' 傷害。'+(i.id==='frost'?'各加一層冰結。':'');
     if(keys.includes('trap'))describe='埋伏 3 秒，在敵人攻擊前打 '+(val+2)+' 傷害。';
     if(i.id==='lava')describe='命中 '+value+'，1.5 秒後'+(keys.includes('quake')?'主格及鄰格各 2':'中心 4')+'。'+(keys.includes('interrupt')?'餘波可打斷一次。':'');
-    if(keys.includes('echo'))describe='取得 6 格擋，首次成功格擋時向攻擊者及鄰敵各回擊 2。';
+    if(keys.includes('echo'))describe='取得 6 護盾，3 秒內首次用盾吸收傷害時向攻擊者及鄰敵各回擊 2。';
+    if(i.id==='shield'){
+      const {now,later,heal}=Rift.wardCast(value,keys);
+      describe='每次立即獲得 '+now+' 護盾。'+(later?'1.5 秒後再補 '+later+' 護盾。':'')+(heal?'同時回復最多 '+heal+' 生命。':'');
+    }
   }
   if(gems.length)describe+=' 已接'+gems.map(g=>defs[g.id].name).join('、')+'。';
   if(host)describe+=' 已接通'+defs[host.id].name+'。';
+  else if(d.gem&&inShop())describe+=' 盤上有 ◇ 的空格可直接接通。';
   if(root.hidden){root.replaceChildren();return;}
   root.innerHTML='<span class="eyebrow">'+tags.join('　·　')+'</span><h3>'+d.name+'　'+mini(i.id,sel.rot)+'</h3>'+
     (d.gem?'<div class="timings"><span>相容技能<b>'+d.tag+'</b></span></div>':'<div class="timings"><span>首次施放<b>'+(first/10).toFixed(1)+' s</b></span><span>循環 CD<b>'+(d.cd?(d.cd/10).toFixed(1)+' s':'每戰一次')+'</b></span></div>')+
@@ -759,19 +790,46 @@ function flushEffects(){
   for(const event of pendingEffects)effects.play(event,paused?1:speed);
   pendingEffects.length=0;
 }
+function heroVitals(){
+  const max=run.maxHP||30,hp=battle?.hp??run.hp;
+  const shield=battle?.block??Rift.openingShield(run);
+  const label=battle?'目前護盾':'開戰護盾';
+  const pet=Rift.pets[run.pet||'moss'];
+  const source=battle?'本場護盾已吸收 '+battle.defense.absorbed+' 點傷害。':
+    '訓練提供 '+(run.guard||0)+' 點開戰護盾。上盤的凝神會在第 0 秒加盾。';
+  showDialog('生命與護盾','<dl class="vital-detail"><div><dt>生命</dt><dd>'+hp+' / '+max+'</dd></div><div><dt>'+label+'</dt><dd>'+shield+' / '+Rift.shieldLimit+'</dd></div></dl><p>'+source+'</p><p>受擊先結算側閃，再以 1 點護盾吸收 1 點傷害，剩餘傷害扣生命。護盾維持至戰鬥結束。第 46 秒起，疲勞每秒直接扣雙方生命。</p><p>'+pet.name+'的護身每次花 1 點靈火補 '+pet.guard+' 盾。每區共用 5 點靈火。</p>');
+}
 function syncVitals(){
-  const hp=battle?battle.hp:run.hp;
-  $('healthVal').textContent=hp+' / '+(run.maxHP||30);$('blockVal').textContent='格擋 '+(battle?.block??0);
+  const maxHP=run.maxHP||30,hp=battle?.hp??run.hp;
+  const shield=battle?.block??Rift.openingShield(run);
+  const shieldLabel=battle?'護盾':'開戰盾',low=hp>0&&hp*4<=maxHP;
+  $('lifeLabel').textContent=low?'危急':'生命';
+  $('heroVitals').classList.toggle('low-life',low);
+  $('heroVitals').setAttribute('aria-label','生命 '+hp+' / '+maxHP+'，'+shieldLabel+' '+shield+' / '+Rift.shieldLimit+'，查看詳情');
+  $('healthVal').textContent=hp+'/'+maxHP;$('blockVal').textContent=shield+'/'+Rift.shieldLimit;
+  $('shieldLabel').textContent=shieldLabel;
+  $('shieldFill').style.width=100*shield/Rift.shieldLimit+'%';
   const units=Rift.encounter(run).units;
   const max=units.reduce((sum,u)=>sum+u[2],0);
   const enemyHP=battle?battle.enemies.reduce((sum,e)=>sum+e.hp,0):max;
-  $('enemyFill').style.width=100*enemyHP/max+'%';$('enemyHP').textContent=enemyHP+' / '+max;
+  $('enemyFill').style.width=100*enemyHP/max+'%';$('enemyHP').textContent=enemyHP+'/'+max;
   const count=battle?battle.enemies.filter(e=>e.hp>0).length:units.length;
-  $('enemyCount').textContent=count+' 名敵人';
+  if(battle){
+    const charging=battle.enemies.find(e=>e.hp>0&&e.charge!==null&&!e.redirect);
+    $('enemyCount').textContent=charging?'重擊蓄力 · '+charging.heavy+' 傷害':'存活 '+count+' / '+units.length;
+    $('enemyCount').classList.toggle('threat',!!charging);
+  }else{
+    const opener=units.reduce((a,b)=>a[3]<=b[3]?a:b);
+    $('enemyCount').textContent='首擊 '+opener[3]/10+' 秒 · '+opener[5]+' 傷害';
+    $('enemyCount').classList.remove('threat');
+  }
   const energy=battle?.energy??run.energy??5;
-  $('energy').textContent=energy+' / 5';$('ward').setAttribute('aria-label',Rift.pets[run.pet||'moss'].name+'護身，剩餘靈火 '+energy+' / 5');
-  $('ward').disabled=!!battle&&(paused||battle.done||energy<=0||battle.block>=15);
-  $('healthFill').style.width=(hp/(run.maxHP||30)*100)+'%';
+  const pet=Rift.pets[run.pet||'moss'];
+  $('energy').textContent=energy+'/5';
+  const wardTitle=pet.name+'護身，1 靈火補 '+pet.guard+' 盾。剩餘靈火 '+energy+'/5';
+  $('ward').title=wardTitle;$('ward').setAttribute('aria-label',wardTitle);
+  $('ward').disabled=!!battle&&(paused||battle.done||energy<=0||shield>=Rift.shieldLimit);
+  $('healthFill').style.width=(hp/maxHP*100)+'%';
   $('clockTag').textContent=battle?(battle.tick/10).toFixed(1)+' s':'';
 }
 function syncClocks(){
@@ -821,6 +879,8 @@ function itinerary(){
 }
 function render(){
   $('app').classList.toggle('fighting',!!battle);
+  const wardAnchor=battle?$('practice'):document.querySelector('.bag-tabs');
+  if($('ward').nextElementSibling!==wardAnchor)wardAnchor.before($('ward'));
   $('app').classList.toggle('resolved',!!battle?.done);
   $('campBack').textContent=suspended?'‹ 地下城':'‹ 營地';
   $('campBack').setAttribute('aria-label',suspended?'離開本層，返回地下城':'返回冒險營地');
@@ -889,7 +949,7 @@ function enterGame(){
     hasRun=true;run.started=true;Journal.equip(run,journal);save();
   }
   onHome=false;$('app').classList.remove('on-home');$('home').hidden=true;accum=0;
-  if(!battle){Journal.applyBoard(run,journal);save();}
+  if(!battle){Journal.equip(run,journal);save();}
   render();$('menu').focus({preventScroll:true});outcome();
 }
 function startDungeon(id){
@@ -1016,6 +1076,7 @@ document.addEventListener('pointerdown',ev=>{
   if($('schedule').open&&!ev.target.closest('#schedule'))$('schedule').open=false;
 });
 $('hero').onclick=()=>setBook(!bookOpen);
+$('heroVitals').onclick=heroVitals;
 $('menu').onclick=()=>{
   if(suspended){
     showDialog('地下城選單','<p>離開後可重新挑戰本層。</p><button id="leaveDungeon">離開地下城</button>');
@@ -1025,6 +1086,13 @@ $('menu').onclick=()=>{
   $('menuHome').onclick=goHome;$('menuAtlas').onclick=()=>catalog();$('help').onclick=openHelp;$('restart').onclick=restartPrompt;
 };
 document.addEventListener('keydown',e=>{
+  if(modal&&e.key==='Tab'){
+    const controls=Array.from($('overlay').querySelectorAll('button:not(:disabled), select:not(:disabled), a[href]')).filter(n=>n.getClientRects().length);
+    const first=controls[0],last=controls.at(-1);
+    if(e.shiftKey&&document.activeElement===first){e.preventDefault();last.focus();}
+    else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus();}
+    return;
+  }
   if(onHome){if(e.key==='Escape'&&modal)dismiss();return;}
   if(e.key==='Escape'){if(gesture){finishGesture(true);return;}if(modal)dismiss();else{$('schedule').open=false;sel=null;render();}return;}
   if(modal||e.repeat||battle?.done)return;
@@ -1052,7 +1120,9 @@ function advanceBattle(ticks){
   }else syncClocks();
   flushEffects();
 }
-$('stepBattle').onclick=()=>{if(battle&&!battle.done&&paused&&!modal)advanceBattle(10);};
+$('stepBattle').onclick=()=>{
+  if(battle&&!battle.done&&paused&&!modal){effects.clear();advanceBattle(10);}
+};
 let prev=performance.now();
 function frame(now){
   const delta=Math.min(200,now-prev);prev=now;

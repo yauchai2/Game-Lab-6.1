@@ -3,7 +3,7 @@ const Journal=(()=>{
   const training={
     life:{name:'生命',step:5,description:'生命上限',icon:'heart'},
     power:{name:'攻擊',step:1,description:'主動攻擊首擊傷害',icon:'blade'},
-    guard:{name:'防禦',step:2,description:'開戰格擋',icon:'shield'}
+    guard:{name:'開戰盾',step:2,description:'開戰護盾',icon:'shield'}
   };
   const sites=[
     {id:'tower',name:'試煉之塔',unlock:0,floors:6,reward:3,foes:['守階石蟲','迴旋翼','鐘樓守衛'],levels:[0,1,2]},

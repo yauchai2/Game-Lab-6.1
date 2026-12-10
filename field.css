@@ -146,3 +146,48 @@ body,html,#stage{background:#243e4b}
 .talent-grid{width:61px;height:61px;flex:none;display:grid;grid-template-columns:repeat(5,1fr);gap:2px;padding:4px;background:#fcf1d4;border:1px solid #a7ab8f;border-radius:5px}
 .talent-grid i{background:#d9cfad;border-radius:1px}.talent-grid .known{background:#518576}.talent-grid .next{background:#e7b655}
 @media(max-width:420px){.board-talent{gap:8px;padding:8px}.talent-grid{width:50px;height:50px}.board-talent p{font-size:11px}.board-talent button{font-size:13px}.board-talent button small{font-size:10px}}
+
+/* Keep both resources on the same baseline under each combatant. */
+.unit .vitals{display:grid;grid-template-columns:auto minmax(14px,1fr) auto;align-items:center;align-content:center;gap:3px 6px;width:min(98%,222px);min-height:44px;padding:5px 8px;border:1px solid #9ba786;border-radius:6px;background:#fff7dfed;color:#233e46;box-shadow:0 2px #576d5d33}
+.unit .vitals b{font:750 13px/1 var(--mono);text-shadow:none;text-align:right}
+.unit .vital-label{font:700 12px/1.1 "PingFang TC",sans-serif;text-align:left}
+.unit .shield-label{color:#246173}
+.unit .health-track,.unit .shield-track{height:7px;border:0;border-radius:2px;outline:none;background:#d2cfb6;overflow:hidden}
+.unit .health-track i,.unit .shield-track i{display:block;height:100%;background:#427657}
+.unit .shield-track{background:repeating-linear-gradient(110deg,#c8d9d3 0 3px,#dce5da 3px 6px)}
+.unit .shield-track i{background:#357d91}.foe .health-track i{background:#aa5f43}
+.unit .low-life .life-label{color:#983f32}.low-life .health-track i{background:#a34835}
+#enemyCount{grid-column:1/-1;text-align:center;line-height:1.1;font-size:12px;color:#465d54;text-shadow:none;white-space:nowrap}
+#enemyCount.threat{color:#913d29;font-weight:800}
+.unit .pawn{--token:min(var(--pawn-size),86cqw,max(20px,calc(100cqh - 70px)))}
+#ward{display:inline-flex;align-items:center;justify-content:center;gap:4px;background:#2e5960;border:1px solid #96ac9b;border-radius:5px;color:#fff5dd}
+#ward b{font:750 12px var(--mono);color:#ffe2a2}
+.fighting .battle-controls #ward{min-height:42px;padding:5px 12px}
+.fx-readout[data-tone=shield]{color:#c8f5ff}.fx-readout[data-tone=heal]{color:#d4ffad}.fx-readout[data-tone=hurt]{color:#ffdfc0}
+.defense-summary,.vital-detail{display:flex;justify-content:center;gap:0;flex:none;margin:9px 0 12px;padding:8px 0;border-block:1px solid #56756c}
+.defense-summary>div,.vital-detail>div{flex:1;display:grid;justify-items:center;gap:3px}
+.defense-summary>div+div,.vital-detail>div+div{border-left:1px solid #56756c}
+.defense-summary dt,.vital-detail dt{font-size:12px;color:#dce5d0}
+.defense-summary dd,.vital-detail dd{margin:0;color:#fff3cd;font:750 20px var(--mono)}
+.defense-summary>div:first-child dd,.vital-detail>div:nth-child(2) dd{color:#bfeaf2}
+.upgrade em{font:700 13px var(--mono);color:#405e50}
+.compact .unit .vitals{gap:3px 4px;padding:4px 5px}
+.compact .unit .vitals b,.compact .unit .vital-label,.compact #enemyCount{font-size:11px}
+@media(max-height:500px) and (orientation:landscape){
+  .unit .vitals{min-height:34px}
+  .report-panel .report-scene{display:none}
+  .defense-summary{margin:4px 0;padding:4px 0}
+}
+@media(prefers-reduced-motion:no-preference){.shield-track i{transition:width 100ms linear}}
+.cell.socket-fit{outline:2px dashed #b5f2e3;outline-offset:-3px}
+.cell.socket-fit.empty:after{content:'◇';position:absolute;inset:0;display:grid;place-items:center;font-size:clamp(13px,2vh,22px);font-weight:800;color:#e3fff5;pointer-events:none}
+#enemyLanes{width:min(96%,310px);height:min(94%,54px);aspect-ratio:auto;grid-template:1fr/repeat(3,minmax(0,1fr));gap:3px}
+#enemyLanes[data-rows="2"]{height:min(96%,100px);grid-template-rows:repeat(2,minmax(0,1fr))}
+.intent b{white-space:nowrap;font-size:13px}.intent>span{line-height:1.1}
+.compact .fx-readout{font-size:14px}
+@container (max-height:76px){.intent{flex-direction:row;gap:3px}.intent b,.intent>span{font-size:10px}}
+@media(orientation:portrait) and (max-height:670px){
+  .compact #app.fighting{--bag:clamp(178px,32dvh,211px)}
+  .compact .fighting #phaseLabel{top:3px;right:6px;left:auto;transform:none}
+  .compact .fighting #lastEvent{top:3px;left:6px;transform:none;max-width:calc(100% - 72px)}
+}

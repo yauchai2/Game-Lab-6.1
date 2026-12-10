@@ -7,17 +7,17 @@
   <title>裂印 · 苔門地窟</title>
   <link rel="icon" href="data:,">
   <link rel="stylesheet" href="style.css?v=9">
-  <link rel="stylesheet" href="field.css?v=8">
-  <script defer src="rules.js?v=9"></script>
-  <script defer src="battle.js?v=8"></script>
+  <link rel="stylesheet" href="field.css?v=10">
+  <script defer src="rules.js?v=10"></script>
+  <script defer src="battle.js?v=10"></script>
   <script defer src="vendor/matter-0.20.0.min.js"></script>
   <script defer src="reserve.js?v=9"></script>
-  <script defer src="combat-fx.js?v=8"></script>
-  <script defer src="journal.js?v=8"></script>
+  <script defer src="combat-fx.js?v=10"></script>
+  <script defer src="journal.js?v=10"></script>
   <script defer src="field-art.js?v=8"></script>
-  <script defer src="hub.js?v=8"></script>
+  <script defer src="hub.js?v=10"></script>
   <script defer src="fusion-lines.js?v=9"></script>
-  <script defer src="game.js?v=9"></script>
+  <script defer src="game.js?v=10"></script>
 </head>
 <body><div id="stage"><main id="app" class="on-home">
   <section id="home" aria-label="冒險營地">
@@ -52,11 +52,14 @@
     <div class="matchup">
       <div class="unit player">
         <button id="hero" aria-label="點選冒險者開合符印冊"><span class="pawn knight" aria-hidden="true"><canvas data-art="hero"></canvas></span><strong>冒險者</strong></button>
-        <div class="vitals"><small id="blockVal"></small><div class="health-track"><i id="healthFill"></i></div><b id="healthVal"></b></div>
+        <button class="vitals hero-vitals" id="heroVitals" title="查看生命與護盾">
+          <span class="vital-label life-label" id="lifeLabel">生命</span><span class="health-track"><i id="healthFill"></i></span><b id="healthVal"></b>
+          <span class="vital-label shield-label" id="shieldLabel">護盾</span><span class="shield-track"><i id="shieldFill"></i></span><b id="blockVal"></b>
+        </button>
       </div>
       <div class="unit foe">
         <button id="intel" aria-label="查看敵情"><span class="pawn monster" aria-hidden="true"><canvas data-art="enemy"></canvas></span><strong id="enemyTitle"></strong></button>
-        <div class="vitals"><small id="enemyCount"></small><div class="health-track"><i id="enemyFill"></i></div><b id="enemyHP"></b></div>
+        <div class="vitals foe-vitals"><span class="vital-label">敵陣</span><span class="health-track"><i id="enemyFill"></i></span><b id="enemyHP"></b><small id="enemyCount"></small></div>
       </div>
     </div>
     <div id="combatFx" aria-hidden="true"></div>
@@ -64,7 +67,7 @@
   </section>
   <section id="workbench" class="book" aria-label="符印冊">
     <header class="bag-head">
-      <button id="ward" aria-label="苔燈靈護身" title="消耗一點靈火獲得格擋"><i aria-hidden="true">◆</i><span id="energy"></span></button>
+      <button id="ward"><span>護身</span> <b id="energy"></b></button>
       <div class="bag-tabs"><button id="stow" title="收起符印冊" aria-label="收起符印冊">符印冊</button><details id="schedule"><summary>時序</summary>
         <div class="schedule-scroll"><h3>技能施放順序</h3><table><thead><tr><th>技能</th><th>首發</th><th>冷卻</th><th id="timingColumn">接通寶石</th></tr></thead><tbody id="scheduleRows"></tbody></table></div>
       </details><button id="forge" title="查閱合成表">合成表</button></div>
@@ -92,7 +95,9 @@
   <aside id="inspector" hidden aria-label="選取的拼塊"></aside>
   <section id="report" hidden aria-labelledby="reportTitle" role="dialog" aria-modal="true">
     <div class="report-panel"><header><small id="reportRound"></small><h2 id="reportTitle"></h2><span id="reportTime"></span></header>
-      <div class="report-scene"><div id="reportPawn" aria-hidden="true"></div><div id="reportRoute" aria-label="本區進度"></div></div><div id="reportTabs" class="folio-tabs"></div><div id="reportRows"></div><footer id="reportFoot"></footer>
+      <div class="report-scene"><div id="reportPawn" aria-hidden="true"></div><div id="reportRoute" aria-label="本區進度"></div></div>
+      <dl class="defense-summary" aria-label="本場承傷"><div><dt>護盾吸收</dt><dd id="absorbedTotal"></dd></div><div><dt>生命損失</dt><dd id="lostTotal"></dd></div><div><dt>實際回血</dt><dd id="healTotal"></dd></div></dl>
+      <div id="reportTabs" class="folio-tabs"></div><div id="reportRows"></div><footer id="reportFoot"></footer>
     </div>
   </section>
   <div id="thread" hidden aria-hidden="true"></div><p id="status" role="status"></p><div id="carry" hidden aria-hidden="true"><div id="carriedTiles"></div></div>

@@ -20,15 +20,17 @@ const Rift = (() => {
   const defs = {
     slash:skill('輕斬','斬','steel',['#'],15,15,[3,5,6,8],'快速斬擊一名敵人。'),
     dodge:skill('側閃','閃','steel',['#'],18,50,[3,4,5,6],'接下來 2 秒內，減少首次來襲傷害。'),
-    focus:skill('凝神','凝','light',['#'],0,0,[2,3,4,5],'開戰立即獲得格擋，每戰一次。'),
+    focus:skill('凝神','凝','light',['#'],0,0,[2,3,4,5],'開戰立即獲得護盾，每戰一次。'),
     fire:skill('火矢','火','fire',['##'],20,30,[5,7,9,11],'向一名敵人射出火矢。','投射',[[1,0,1]]),
     frost:skill('霜針','霜','ice',['##'],25,35,[3,4,5,6],'命中並施加一層冰結，使冷卻速度降低 10%。','投射',[[0,0,3]]),
     fissure:skill('地裂','裂','earth',['##','.#'],30,45,[0,4,5,6],'撕裂地面，打擊主目標與相鄰敵人。','',[],1),
-    shield:skill('架盾','盾','ice',['##'],20,40,[5,6,8,10],'架起護盾，格擋會持續至抵消傷害。'),
+    shield:skill('架盾','盾','ice',['##'],20,40,[5,6,8,10],'增加護盾，持續至吸收傷害或戰鬥結束。','防護',[[1,0,1]]),
     bash:skill('震擊','震','earth',['###'],25,55,[0,4,5,7],'優先攻擊蓄力中的敵人，取消該次蓄力。','打斷',[[2,0,1]],1),
     lava:skill('熔岩裂口','熔','fire',['###','.#.'],30,60,[0,0,0,0,5],'命中後 1.5 秒爆發，在目標位置再造成 4 傷害。','延時餘波',[[1,1,3],[1,1,2]],4),
     fist:skill('爆燃拳','拳','fire',['##','.#'],25,55,[0,0,0,0,6],'擊中蓄力者時向兩旁各打 3 傷害並打斷。','打斷',[[1,1,2]],4),
-    mirror:skill('霜鏡','鏡','ice',['##','##'],20,60,[0,0,0,0,6],'獲得格擋。3 秒內首次成功格擋時回擊 4 傷害。','反擊',[[1,1,1]],4),
+    mirror:skill('霜鏡','鏡','ice',['##','##'],20,60,[0,0,0,0,6],'獲得護盾。3 秒內首次用盾吸收傷害時回擊 4 傷害。','反擊',[[1,1,1]],4),
+    relay:gem('續盾','續',['#'],'防護',[0,0,3],0,'架盾分兩次生效。立即獲得一半護盾（向上取整），1.5 秒後補上餘額。'),
+    mend:gem('回春','春',['#'],'防護',[0,0,3],1,'每次架盾撥出 2 點用來回復生命，其餘照常給盾。滿血時仍會撥出這 2 點。'),
     fork:gem('分岔','岔',['#'],'投射',[0,0,3],0,'投射物分射至主目標與一名鄰敵，每支造成原傷害的 60%。'),
     trap:gem('伏擊','伏',['##'],'投射',[0,0,3],1,'埋伏 3 秒。敵人將出手時，先造成原傷害加 2。'),
     quake:gem('餘震','餘',['#','#'],'延時餘波',[0,0,1],1,'將餘波改為中心及兩側各 2 傷害。'),
@@ -38,6 +40,21 @@ const Rift = (() => {
     turn:gem('倒戈','倒',['##'],'打斷',[0,0,0],2,'將一次被打斷的單體攻擊轉向鄰敵，每戰一次。')
   };
   const pets={moss:{name:'苔燈靈',guard:4},cloud:{name:'雲羽靈',guard:5}};
+  const shieldLimit=15;
+  const relayDelay=15;
+  function wardCast(value,gems){
+    if(gems.includes('relay')){
+      const later=Math.floor(value/2);
+      return {now:value-later,later,heal:0};
+    }
+    if(gems.includes('mend'))return {now:value-2,later:0,heal:2};
+    return {now:value,later:0,heal:0};
+  }
+  function openingShield(run){
+    const focus=run.items.filter(i=>i.id==='focus'&&i.x!=null)
+      .reduce((n,i)=>n+strength(i.id,i.rank),0);
+    return Math.min(shieldLimit,(run.guard||0)+focus);
+  }
   const attacks=new Set(['slash','fire','frost','bash','fist','fissure','lava']);
   const strength=(id,rank,power=0)=>defs[id].values[rank]+(attacks.has(id)?power:0);
   const recipes = [['fire','fissure','lava'],['fire','bash','fist'],['frost','shield','mirror']];
@@ -86,7 +103,10 @@ const Rift = (() => {
     return {cells,ports,w,h};
   }
   function page(level,region=0) {
-    return pages[level].map(id=>{
+    const stock=pages[level].slice();
+    if(region===0&&level===2)stock[2]='mend';
+    if(region===0&&level===3)stock[1]='relay';
+    return stock.map(id=>{
       const floor=level===2&&['frost','shield'].includes(id)?1:defs[id].min;
       return offer(id,defs[id].gem?floor:Math.max(floor,region));
     });
@@ -221,5 +241,5 @@ const Rift = (() => {
     s.phase='shop';
     return true;
   }
-  return {defs,dirs,ranks,pets,strength,prices,rollOdds,recipes,formulas,accepts,encounters,regions,region,encounter,delve,key,fresh,geometry,occupies,fits,locate,buy,roll,combinations,fusionPosition,merge,shopPairs,buyMerged,links,adjacent,reserveLimit,reserveCount,starterCells,total};
+  return {defs,dirs,ranks,pets,strength,shieldLimit,openingShield,wardCast,relayDelay,prices,rollOdds,recipes,formulas,accepts,encounters,regions,region,encounter,delve,key,fresh,geometry,occupies,fits,locate,buy,roll,combinations,fusionPosition,merge,shopPairs,buyMerged,links,adjacent,reserveLimit,reserveCount,starterCells,total};
 })();

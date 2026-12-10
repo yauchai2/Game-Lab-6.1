@@ -3,6 +3,8 @@ class Battle {
   constructor(run,onEffect=null) {
     this.onEffect=onEffect;
     this.tick=0;this.hp=run.hp;this.block=0;this.dodge=null;this.mirrors=[];this.waves=[];this.traps=[];
+    this.maxHP=run.maxHP||30;this.wards=[];
+    this.defense={absorbed:0,lost:0,healed:0};
     this.log=[];this.done=false;this.won=false;
     this.enemies=Rift.encounter(run).units.map(([name,pos,hp,first,cd,hit,start,wind,period,heavy])=>({
       name,pos,hp,max:hp,first,cd,hit,remaining:first*10,cool: start==null?Infinity:start*10,wind,period,heavy,charge:null,redirect:null,ice:0,thaw:0
@@ -10,7 +12,7 @@ class Battle {
     this.skills=Battle.prepareSkills(run);
     this.stats=new Map(this.skills.map(s=>[s.uid,{id:s.id,name:Rift.defs[s.id].name,rank:s.rank,damage:0,guard:0,casts:0}]));
     this.energy=run.energy??5;this.power=run.power||0;this.pet=run.pet||'moss';
-    this.record('戰鬥開始');if(run.guard)this.shield(run.guard,'防禦訓練');this.resolve();
+    this.record('戰鬥開始');if(run.guard)this.shield(run.guard,'護盾訓練');this.resolve();
   }
   static prepareSkills(run){
     const connections=Rift.links(run);
@@ -36,7 +38,7 @@ class Battle {
     this.stats.get(key)[metric]+=amount;
   }
   lightWard(){
-    if(this.done||this.energy<1||this.block>=15)return false;
+    if(this.done||this.energy<1||this.block>=Rift.shieldLimit)return false;
     const pet=Rift.pets[this.pet];
     this.energy--;this.tally(pet.name,'casts',1);
     this.record(pet.name+' · 護身');this.shield(pet.guard,pet.name);return true;
@@ -60,9 +62,17 @@ class Battle {
     return true;
   }
   shield(n,source){
-    const guard=Math.min(15-this.block,n);
-    this.tally(source,'guard',guard);this.block+=guard;this.record('格擋 +'+guard);
-    if(guard)this.effect('guard','hero',{guard});
+    const guard=Math.min(Rift.shieldLimit-this.block,n);
+    if(!guard)return;
+    this.tally(source,'guard',guard);this.block+=guard;
+    this.record((Rift.defs[source?.id]?.name||source)+' · 護盾 +'+guard);
+    this.effect('guard','hero',{guard});
+  }
+  heal(amount){
+    const healed=Math.min(this.maxHP-this.hp,amount);
+    if(healed<=0)return;
+    this.hp+=healed;this.defense.healed+=healed;
+    this.record('回春 · 生命 +'+healed);this.effect('heal','hero',{healed});
   }
   cast(s) {
     const d=Rift.defs[s.id],val=Rift.strength(s.id,s.rank,this.power),has=id=>s.gems.includes(id);
@@ -71,7 +81,14 @@ class Battle {
     this.tally(s,'casts',1);
     s.last=this.tick;s.next=d.cd?this.tick+d.cd:Infinity;
     switch(s.id) {
-      case 'focus':case 'shield':this.shield(val,s);break;
+      case 'focus':this.shield(val,s);break;
+      case 'shield':{
+        const {now,later,heal}=Rift.wardCast(val,s.gems);
+        this.shield(now,s);
+        if(later)this.wards.push({at:this.tick+Rift.relayDelay,s,amount:later});
+        if(heal)this.heal(heal);
+        break;
+      }
       case 'dodge':
         this.dodge={value:Math.max(val,this.dodge?.value||0),until:this.tick+20};this.record('側閃就緒');break;
       case 'mirror':
@@ -112,8 +129,11 @@ class Battle {
     const absorbed=Math.min(this.block,damage);
     const lost=Math.min(this.hp,damage-absorbed);
     this.block-=absorbed;this.hp-=lost;
-    this.record(e.name+' → 英雄 −'+lost+(absorbed?'（格擋 '+absorbed+'）':''));
-    this.effect(heavy?'heavy':'enemy','hero',{origin:e.pos,damage:lost,absorbed,evaded:n-damage});
+    this.defense.absorbed+=absorbed;this.defense.lost+=lost;
+    const evaded=n-damage,broken=absorbed>0&&this.block===0;
+    const result=[evaded&&'側閃 '+evaded,absorbed&&'護盾吸收 '+absorbed,broken&&'破盾',lost&&'生命 −'+lost].filter(Boolean);
+    this.record(e.name+' → '+result.join(' · '));
+    this.effect(heavy?'heavy':'enemy','hero',{origin:e.pos,damage:lost,absorbed,evaded,broken});
     if(absorbed&&this.hp>0) {
       const mirrors=this.mirrors;this.mirrors=[];
       for(const {s} of mirrors) {
@@ -138,6 +158,8 @@ class Battle {
         w.s.spent=targets.some(e=>this.stop(e,w.s,false));
     }
     this.waves=this.waves.filter(w=>w.at>t);
+    for(const ward of this.wards.filter(w=>w.at===t))this.shield(ward.amount,ward.s);
+    this.wards=this.wards.filter(w=>w.at>t);
     for(const s of this.skills)if(s.next===t)this.cast(s);
     for(const e of this.enemies) {
       if(e.hp<=0||this.hp<=0)continue;
@@ -148,6 +170,7 @@ class Battle {
     }
     if(t>450&&t%10===0&&this.target()&&this.hp>0){
       const fatigue=(t-450)/10,lost=Math.min(this.hp,fatigue);this.hp-=lost;
+      this.defense.lost+=lost;this.record('疲勞 · 生命 −'+lost);
       this.effect('fatigue','hero',{damage:lost});
       for(const e of this.enemies)this.harm(e,fatigue,'疲勞',null,'fatigue','ground');
     }

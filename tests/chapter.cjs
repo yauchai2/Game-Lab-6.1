@@ -211,3 +211,58 @@ test('Only shared edges count as neighboring fusion candidates',()=>{
   a.rot=1;b.x=1;b.y=1;assert.equal(R.adjacent(a,b),true);
   b.x=null;assert.equal(R.adjacent(a,b),false);
 });
+
+test('Opening shield preview matches training and equipped focus, and resets each fight',()=>{
+  const r=preset(0,[item(1,'focus',0,0),item(2,'focus',null,null)]);
+  r.guard=4;
+  const b=new Battle(r);
+  assert.equal(R.openingShield(r),6);assert.equal(b.block,R.openingShield(r));
+  b.attack(b.enemies[0],8,null);
+  assert.equal(b.hp,28);assert.equal(b.defense.absorbed,6);assert.equal(b.defense.lost,2);
+  assert.equal(new Battle(r).block,6);
+  r.guard=14;assert.equal(R.openingShield(r),R.shieldLimit);assert.equal(new Battle(r).block,R.shieldLimit);
+});
+
+test('A socketed relay divides each cast, including when the first installment hits the cap',()=>{
+  const make=rot=>preset(0,[item(1,'shield',0,0),item(2,'relay',2,0,rot)]);
+  const battle=until(make(0),20);
+  assert.equal(battle.block,3);
+  while(battle.tick<34)battle.step();
+  assert.equal(battle.block,0);assert.equal(battle.defense.absorbed,3);
+  battle.step();assert.equal(battle.block,2);assert.equal(battle.stats.get(1).guard,5);
+  const capped=make(0);capped.guard=15;
+  const b=until(capped,35);
+  assert.equal(b.block,14);assert.equal(b.stats.get(1).guard,2);
+  assert.equal(until(make(2),20).block,5);
+});
+
+test('Mending exchanges two points of protection for actual healing up to maximum life',()=>{
+  const r=preset(0,[item(1,'shield',0,0),item(2,'mend',2,0)]);
+  for(const [start,actual] of [[30,0],[29,1],[23,2]]){
+    r.hp=start;const b=until(r,20);
+    assert.equal(b.hp,start+actual);assert.equal(b.defense.healed,actual);assert.equal(b.block,3);
+  }
+});
+
+test('Defense totals distinguish evasion, full absorption, shield break, HP overflow and fatigue',()=>{
+  const events=[],b=new Battle(preset(0,[]),e=>events.push(e));
+  b.block=5;b.dodge={value:3,until:20};
+  b.attack(b.enemies[0],3,null);assert.equal(events.at(-1).broken,false);assert.equal(b.block,5);
+  b.attack(b.enemies[0],2,null);assert.equal(events.at(-1).broken,false);
+  b.attack(b.enemies[0],3,null);assert.equal(events.at(-1).broken,true);assert.equal(b.hp,30);
+  b.block=1;b.attack(b.enemies[0],4,null);assert.equal(b.hp,27);
+  assert.equal(b.defense.absorbed,6);assert.equal(b.defense.lost,3);
+  b.enemies[0].remaining=Infinity;b.block=12;b.tick=459;b.step();
+  assert.equal(b.block,12);assert.equal(b.hp,26);assert.equal(b.defense.lost,4);
+  b.attack(b.enemies[0],100,null);assert.equal(b.defense.lost,30);assert.equal(b.hp,0);
+});
+
+test('Both ward supports appear in the first district and can be bought into a working socket',()=>{
+  for(const [id,level] of [['mend',2],['relay',3]]){
+    const r=preset(level-1,[item(1,'shield',0,0)]);r.nextId=2;
+    r.phase='battle';R.total(r,true,20);
+    const n=r.shop.findIndex(o=>o.id===id);
+    assert.ok(n>=0);assert.ok(R.buy(r,n,{x:2,y:0,rot:0}));
+    assert.equal(R.links(r).get(1)[0].id,id);
+  }
+});
